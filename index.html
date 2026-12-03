@@ -10,39 +10,61 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
 <style>
-/* ブランドカラー: --nv #001e62（ネイビー） / --rd #c63527（レッド）。--mg は暗い背景で読める明るめの赤 */
-:root{--bg:#020617;--nv:#001e62;--rd:#c63527;--ln:#1d3a8a;--cy:#3ee0ff;--mg:#ff5a48;--yl:#ffd84d;--tx:#eef4ff;--mu:#9fb0d8}
+/* ブランドカラー: --nv #001e62（ネイビー） / --rd #c63527（レッド）。
+   解答者のデザインはファビコン（ネイビーの角丸＋白い「Q」＋赤いしっぽ＋赤の斜めライン）がモチーフ。
+   アクセントは白（=Qの輪）と赤（=しっぽ）、--mg は暗い背景でも読める明るめの赤 */
+:root{--bg:#00113d;--nv:#001e62;--rd:#c63527;--ln:#2a4596;--cy:#ffffff;--mg:#ff5f4d;--yl:#ffd84d;--tx:#f3f6ff;--mu:#a9b8e3}
 html{background:var(--bg)}
 body{font-family:'Chakra Petch','Noto Sans JP',system-ui,sans-serif;color:var(--tx);min-height:100vh;font-size:16px;
-background:radial-gradient(1000px 620px at 88% -12%,#001e62ee,transparent 70%),radial-gradient(760px 520px at -12% 108%,#c6352766,transparent 70%),repeating-linear-gradient(135deg,#ffffff06 0 2px,transparent 2px 16px),var(--bg);background-attachment:fixed}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:70;background:linear-gradient(#3ee0ff07 1px,transparent 1px) 0 0/100% 4px}
+background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Ccircle cx='88' cy='88' r='60' fill='none' stroke='%23fff' stroke-opacity='.07' stroke-width='26'/%3E%3Cpath d='M118 118 L168 168' stroke='%23c63527' stroke-opacity='.35' stroke-width='30' stroke-linecap='round'/%3E%3C/svg%3E") right -170px top 40px/560px no-repeat,
+  linear-gradient(-23deg,#c635272e 0 26%,transparent 26.2%),
+  radial-gradient(900px 600px at 20% -10%,#0a2c8a,transparent 70%),
+  var(--bg);background-attachment:fixed}
 .num,.hd{font-family:'Orbitron',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.05em}
-.hd{color:var(--cy);text-shadow:0 0 14px #3ee0ff77,2px 0 var(--rd)}
+.hd{color:#fff;text-shadow:2px 2px 0 var(--rd)}
 .mu{color:var(--mu)}
-.pn{background:linear-gradient(160deg,#001e62d9,#030a24f0 70%);border:1px solid var(--ln);border-left:3px solid var(--cy);padding:16px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
-#appHeader{background:linear-gradient(90deg,#001e62f5,#020617f5);border-bottom:2px solid var(--rd);box-shadow:0 2px 18px #c6352733}
-.pn.mg{border-left-color:var(--mg)}
-.inp{width:100%;background:#050814;border:1px solid var(--ln);color:var(--tx);padding:11px 13px;font-size:16px;border-radius:2px}
-select.inp option{background:#050814;color:var(--tx)}
-.inp:focus,:focus-visible{outline:none;border-color:var(--cy);box-shadow:0 0 0 1px var(--cy),0 0 12px #25e8ff55}
-.btn{background:#001e62cc;border:1.5px solid var(--cy);color:var(--cy);padding:13px 15px;font-weight:700;cursor:pointer;transition:.15s;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
-.btn:active,.btn.sel{background:var(--cy);color:#001030}
-.btn.mg,.act.lose{border-color:var(--mg);color:var(--mg);background:#3a0d0acc}
-.btn.mg:active,.btn.mg.sel,.act.lose.sel{background:var(--rd);border-color:#ff7a6a;color:#fff}
-.btn.sm{padding:6px 12px;font-size:13px}
-.btn.ghost{background:transparent;border:1px solid var(--ln);color:var(--mu);clip-path:none}
-.btn:disabled{opacity:.35;border-color:var(--ln);color:var(--mu);cursor:not-allowed}
+.pn{background:linear-gradient(155deg,#0a2a80f2 0%,#001e62f2 55%,#2a1b55f2 100%);border:1px solid #ffffff1c;border-radius:16px;padding:16px;box-shadow:0 10px 30px #0006}
+.pn.mg{border-color:#c635278c}
+#appHeader{background:#001e62f7;border-bottom:3px solid var(--rd);box-shadow:0 4px 18px #0007}
+.inp{width:100%;background:#00113d;border:1.5px solid #ffffff2e;color:var(--tx);padding:11px 13px;font-size:16px;border-radius:10px}
+select.inp option{background:#00113d;color:var(--tx)}
+.inp:focus,:focus-visible{outline:none;border-color:#fff;box-shadow:0 0 0 3px #ffffff30}
+.btn{background:#ffffff0f;border:1.5px solid #ffffffcc;color:#fff;padding:13px 15px;font-weight:700;cursor:pointer;transition:.15s;border-radius:12px}
+.btn:active,.btn.sel{background:#fff;border-color:#fff;color:var(--nv)}
+.btn.mg,.act.lose{border-color:var(--mg);color:var(--mg);background:#c635271f}
+.btn.mg:active,.btn.mg.sel,.act.lose.sel{background:var(--rd);border-color:var(--rd);color:#fff}
+.act.lose.sel{box-shadow:0 0 0 3px #c6352766}
+.act.win.sel{box-shadow:0 0 0 3px #ffffff55}
+.btn.sm{padding:6px 12px;font-size:13px;border-radius:9px}
+.btn.ghost{background:transparent;border:1px solid #ffffff33;color:var(--mu)}
+.btn:disabled{opacity:.35;border-color:#ffffff33;color:var(--mu);cursor:not-allowed}
+/* ロゴマーク（ファビコンと同じ図形） */
+.mark{display:inline-block;flex-shrink:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3CclipPath id='c'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3Crect width='64' height='64' rx='14' fill='%23001e62'/%3E%3Cpath d='M0 50 L64 22 V64 H0Z' fill='%23c63527' opacity='.22' clip-path='url(%23c)'/%3E%3Ccircle cx='29' cy='29' r='15' fill='none' stroke='%23fff' stroke-width='7.5'/%3E%3Cpath d='M36 36 L50 50' stroke='%23c63527' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
+/* スクロールバー：細く・角丸・背景になじむ色 */
+*{scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#ffffff73;background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
 .act{display:flex;justify-content:space-between;align-items:center;padding:16px 14px;font-size:16px}
 .act.big{flex-direction:column;gap:4px;padding:24px 10px;font-size:19px}
 .act b.num{font-size:24px;line-height:1.1}
 .act.big b.num{font-size:32px;line-height:1.1}
 .off{opacity:.32;pointer-events:none;transition:opacity .2s}
-.tab{padding:7px 10px;white-space:nowrap;color:var(--mu);font-size:13px;font-weight:700}.tab.on{background:var(--cy);color:#001018}
-.bar{height:9px;background:#050813;border:1px solid var(--ln);border-radius:2px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),var(--mg));transition:width .3s}
-.rk{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid #16224a}
-.rk.me{background:#0c2d52;border:1px solid var(--cy)}
-.tag{font-size:11px;padding:1px 6px;border:1px solid currentColor;margin-left:6px;vertical-align:middle}
+.tab{padding:7px 10px;white-space:nowrap;color:var(--mu);font-size:13px;font-weight:700;border-radius:7px}.tab.on{background:#fff;color:var(--nv)}
+.tabs{border:1px solid #ffffff33;border-radius:9px;padding:2px}
+.bar{height:9px;background:#00113d;border:1px solid #ffffff26;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#fff,var(--mg));border-radius:99px;transition:width .3s}
+.rk{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid #ffffff14}
+.rk.me{background:#ffffff1a;border:1.5px solid #fff;border-radius:10px}
+.tag{font-size:11px;padding:1px 6px;border:1px solid currentColor;margin-left:6px;vertical-align:middle;border-radius:5px}
+/* 解答者の正解カード：ネイビーの上に白いカード（ファビコンの「白いQ」） */
+.ansp{background:#fff;color:var(--nv);border-radius:12px;box-shadow:inset 5px 0 0 var(--rd)}
+.ansp .lbl{color:var(--rd)}
+/* 問題番号チップ */
+.qchip{display:inline-flex;align-items:center;gap:8px}
 .howto li{margin-left:1.1em;list-style:decimal;margin-top:3px}
 .glitch{animation:gl .35s steps(2) 1}
 @keyframes gl{0%{transform:translateX(-4px);text-shadow:2px 0 var(--mg),-2px 0 var(--cy)}50%{transform:translateX(4px)}100%{transform:none}}
@@ -96,6 +118,8 @@ body.host .btn.mg.sel,body.host .btn.mg:active{background:var(--rd);border-color
 body.host .btn.ghost{background:transparent;border-color:#2e2e36;color:#b4b4c0}
 body.host .btn:disabled{background:#16161a;border-color:#24242b;color:#5c5c66;opacity:1}
 body.host .tab.on{background:#2c2c34;color:#fff}
+body.host .tabs{border-color:#2e2e36}
+body.host *{scrollbar-color:#ffffff30 transparent}
 body.host .inp{background:#0f0f13;border-color:#2e2e36;border-radius:6px}
 body.host .bar{background:#1c1c22;border-color:#2e2e36}
 body.host .bar i{background:linear-gradient(90deg,#3657b3,#8fb0ff)}
@@ -143,7 +167,7 @@ W.addEventListener('DOMContentLoaded',()=>{
   if(LS.quiz_host_last)$('resumeBtn').classList.remove('hidden');
   if(roomId&&(isHost||(mode==='mochi'?myOrder:pid)))return enter();
   const u=new URLSearchParams(location.search).get('room');
-  if(u){W.authScreen('authJoin');$('joinRoomId').value=u;W.lookupRoom()}
+  if(u){W.authScreen('authJoin');$('joinRoomId').value=u.replace(/\D/g,'').slice(0,4);W.lookupRoom()}
 });
 
 /* ---------- ルーム作成 ---------- */
@@ -625,7 +649,7 @@ W.exportMatrixCSV=()=>{
 <!-- ログイン -->
 <div id="authView" class="max-w-sm mx-auto px-5 min-h-screen flex flex-col justify-center space-y-7 py-8">
   <div class="text-center">
-    <h1 class="hd text-4xl font-black leading-tight">BOARD QUIZ<br>LIVE</h1>
+    <i class="mark w-20 h-20 mb-4" style="filter:drop-shadow(0 8px 24px #0009)"></i><h1 class="hd text-4xl font-black leading-tight">BOARD QUIZ<br>LIVE</h1>
     <p class="text-sm mu mt-2 tracking-widest">REALTIME SCOREBOARD</p>
   </div>
 
@@ -660,12 +684,12 @@ W.exportMatrixCSV=()=>{
     <div id="joinStep1" class="space-y-4">
       <div>
         <label class="text-sm mu block mb-1">ルーム番号（4桁）</label>
-        <input type="number" id="joinRoomId" inputmode="numeric" placeholder="0000" onkeydown="if(event.key==='Enter')lookupRoom()" class="inp num text-center text-3xl font-black tracking-widest">
+        <input type="text" id="joinRoomId" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)" onkeydown="if(event.key==='Enter')lookupRoom()" class="inp num text-center text-3xl font-black tracking-widest">
       </div>
       <button onclick="lookupRoom()" class="btn sel w-full py-4 text-lg">次へ</button>
     </div>
     <div id="joinStep2" class="hidden space-y-4">
-      <div class="p-3" style="background:#06283a;border:1px solid var(--cy)">
+      <div class="p-3 rounded-xl" style="background:#ffffff12;border:1px solid #ffffff33">
         <div class="text-xs mu">ROOM <span id="jRoomNo" class="num font-bold" style="color:var(--cy)"></span>　<span id="jMode" class="tag" style="color:var(--yl);margin-left:0"></span></div>
         <div id="jTitle" class="text-lg font-bold mt-1"></div>
       </div>
@@ -728,12 +752,12 @@ W.exportMatrixCSV=()=>{
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button id="btnSet" onclick="openSettingsModal()" class="btn sm hidden !px-2.5 whitespace-nowrap">設定</button>
-        <div id="tabsMochi" style="display:none;border:1px solid var(--ln)">
+        <div id="tabsMochi" class="tabs" style="display:none">
           <button id="mt-play" onclick="setMTab('play')" class="tab on">今セット</button>
           <button id="mt-total" onclick="setMTab('total')" class="tab">累計</button>
           <button id="mt-matrix" onclick="setMTab('matrix')" class="tab">対戦表</button>
         </div>
-        <div id="tabsQuiz" class="flex" style="border:1px solid var(--ln)">
+        <div id="tabsQuiz" class="tabs flex">
           <button id="tab-player" onclick="setTab('player')" class="tab on">解答</button>
           <button id="tab-scoreboard" onclick="setTab('scoreboard')" class="tab">順位</button>
           <button id="tab-host" onclick="setTab('host')" class="tab hidden">出題</button>
@@ -742,7 +766,7 @@ W.exportMatrixCSV=()=>{
     </div>
     <!-- 2段目：企画名＋（出題者のみ）採点の進行状況 -->
     <div class="flex items-center gap-3 min-w-0">
-      <div id="displayEventTitle" class="text-sm font-bold truncate mu min-w-0 shrink">ボードクイズ企画</div>
+      <i class="mark w-5 h-5"></i><div id="displayEventTitle" class="text-sm font-bold truncate mu min-w-0 shrink">ボードクイズ企画</div>
       <div id="hdProg" class="hidden flex-1 flex items-center gap-2.5 min-w-[150px] justify-end">
         <div class="bar flex-1 max-w-[420px]"><i id="hostProgressBar"></i></div>
         <span id="hostSubmissionText" class="num text-xs font-bold shrink-0" style="color:var(--cy)">0/0人</span>
@@ -771,17 +795,17 @@ W.exportMatrixCSV=()=>{
 
       <div class="pn mg space-y-3">
         <div class="flex justify-between items-center">
-          <span id="pQNum" class="num text-2xl font-black" style="color:var(--mg)">Q1</span>
-          <span id="pStatusBadge" class="text-xs font-bold px-2.5 py-1 border border-current mu">待機中</span>
+          <span class="qchip"><i class="mark w-7 h-7"></i><span id="pQNum" class="hd text-2xl font-black">Q1</span></span>
+          <span id="pStatusBadge" class="text-xs font-bold px-2.5 py-1 border border-current mu rounded-lg">待機中</span>
         </div>
         <div id="pQText" class="text-lg font-bold leading-relaxed min-h-[48px] flex items-center">出題待機中…</div>
         <div id="pAnsBox" class="hidden space-y-2.5 pt-2.5 border-t border-[#1e3066]">
-          <div class="p-3" style="background:#06283a;border:1px solid var(--cy)">
-            <span class="text-xs font-bold block" style="color:var(--cy)">正解</span>
+          <div class="ansp p-3 pl-4">
+            <span class="lbl text-xs font-bold block">正解</span>
             <span id="pAText" class="text-2xl font-black">--</span>
           </div>
-          <div id="pCommentBox" class="hidden p-3 text-sm leading-relaxed" style="background:#050813;border:1px solid var(--ln)"><span id="pCText">--</span></div>
-          <div id="pResult" class="hidden p-3" style="background:#1a0820;border:1px solid var(--mg)">
+          <div id="pCommentBox" class="hidden p-3 text-sm leading-relaxed rounded-xl" style="background:#00113d;border:1px solid #ffffff26"><span id="pCText">--</span></div>
+          <div id="pResult" class="hidden p-3 rounded-xl" style="background:#c6352726;border:1px solid var(--mg)">
             <div id="pResultHead" class="text-sm font-black" style="color:var(--yl)"></div>
             <div id="pResultNames" class="text-sm font-bold mt-1 leading-snug" style="overflow-wrap:anywhere"></div>
           </div>
@@ -814,7 +838,7 @@ W.exportMatrixCSV=()=>{
 
       <!-- 中央: 問読みカード + 進行 + 編集 -->
       <div id="hvMain" class="flex flex-col gap-4 order-1 lg:order-none">
-        <div class="pn space-y-3.5" style="box-shadow:0 0 24px #25e8ff22">
+        <div class="pn space-y-3.5">
           <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
             <div class="flex items-center gap-2"><span id="readerQNum" class="hd text-2xl lg:text-3xl font-black">Q1</span><span class="text-xs mu">次に出す問題</span></div>
             <div class="flex gap-1.5"><button onclick="hostPrevQuestion()" class="btn sm">← 前へ</button><button onclick="hostNextQuestionManual()" class="btn sm">次へ →</button></div>
@@ -863,7 +887,7 @@ W.exportMatrixCSV=()=>{
       </div>
       <div id="mPlay" class="space-y-4">
         <div id="mSetList"></div>
-        <div id="mPanel" class="sticky bottom-2 pn mg space-y-3 hidden" style="background:#050813f8">
+        <div id="mPanel" class="sticky bottom-2 pn mg space-y-3 hidden" style="background:#001548f7">
           <div id="mPres" class="hidden text-center py-4">
             <div class="hd text-2xl font-black">あなたが出題者です</div>
             <p class="text-sm mu mt-1.5">問題を読み上げてください。今セットの得点計算からは除外されます。</p>
@@ -900,7 +924,7 @@ W.exportMatrixCSV=()=>{
   </main>
   <p class="credit text-center pb-2 shrink-0">produced by <b>yamaneko</b></p>
 
-  <div id="stickyMyBar" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto px-4 py-3 flex justify-between items-center z-50" style="background:linear-gradient(90deg,#001e62f5,#020617f5);border-top:2px solid var(--rd)">
+  <div id="stickyMyBar" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto px-4 py-3 flex justify-between items-center z-50" style="background:#001e62f7;border-top:3px solid var(--rd)">
     <div class="flex items-center gap-3"><span id="stickyMyRank" class="num text-xl font-black" style="color:var(--yl)">--位</span><span class="text-sm font-bold">あなた</span></div>
     <span id="stickyMyScore" class="hd text-2xl font-black">0 pts</span>
   </div>
