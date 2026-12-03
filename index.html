@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Quiz Board Live</title>
+<title>Board Quiz Live</title>
 <!-- ファビコン：ネイビーの角丸に白い「Q」、しっぽは赤 -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3CclipPath id='c'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3Crect width='64' height='64' rx='14' fill='%23001e62'/%3E%3Cpath d='M0 50 L64 22 V64 H0Z' fill='%23c63527' opacity='.22' clip-path='url(%23c)'/%3E%3Ccircle cx='29' cy='29' r='15' fill='none' stroke='%23fff' stroke-width='7.5'/%3E%3Cpath d='M36 36 L50 50' stroke='%23c63527' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#001e62">
@@ -14,7 +14,33 @@
    解答者のデザインはファビコン（ネイビーの角丸＋白い「Q」＋赤いしっぽ＋赤の斜めライン）がモチーフ。
    アクセントは白（=Qの輪）と赤（=しっぽ）、--mg は暗い背景でも読める明るめの赤 */
 :root{--bg:#00113d;--nv:#001e62;--rd:#c63527;--ln:#2a4596;--cy:#ffffff;--mg:#ff5f4d;--yl:#ffd84d;--tx:#f3f6ff;--mu:#a9b8e3}
-html{background:var(--bg)}
+html{background:var(--bg);overscroll-behavior:none}
+html:has(body.host){background:#0b0b0e}
+body{overflow-x:clip;overscroll-behavior:none}
+/* 数字入力：ブラウザ標準の上下矢印は消して、自前のステッパーに置き換える */
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.nst{display:inline-flex;align-items:stretch;border:1.5px solid #ffffff2e;border-radius:10px;background:#00113d;overflow:hidden;vertical-align:middle}
+.nst:focus-within{border-color:#fff;box-shadow:0 0 0 3px #ffffff30}
+.nst input{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;min-width:0;text-align:center}
+.nst .sp{display:flex;flex-direction:column;border-left:1.5px solid #ffffff22}
+.nst .sp button{flex:1;display:grid;place-items:center;width:40px;min-height:17px;color:#fff;background:linear-gradient(180deg,#2a4596,#001e62);cursor:pointer;transition:.12s}
+.nst .sp button+button{border-top:1.5px solid #00113d;background:linear-gradient(180deg,#c63527,#8a2140)}
+.nst .sp button:hover{background:#fff;color:var(--nv)}
+.nst .sp button+button:hover{color:var(--rd)}
+.nst .sp button:active svg{transform:scale(.8)}
+.nst .sp svg{width:15px;height:15px;filter:drop-shadow(0 1px 0 #0006)}
+body.host .nst{background:#141418;border-color:#2c2c33}
+body.host .nst .sp{border-color:#2c2c33}
+body.host .nst .sp button{background:#1d1d22;color:#e8e8ee}
+body.host .nst .sp button+button{background:#2a1416;color:#ff8f7f}
+body.host .nst .sp button+button{border-color:#2c2c33}
+body.host .nst .sp button:hover{background:#c63527}
+/* 対戦表のセル（出題者はタップで修正） */
+.mxc{width:100%;min-width:56px;padding:7px 4px;border-radius:8px;font-weight:700;cursor:pointer;border:1px solid transparent;transition:.12s}
+.mxc:hover{border-color:#ffffff55;background:#ffffff10}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;background:#fff;color:#001e62;font-weight:800;font-size:14px;padding:10px 18px;border-radius:999px;box-shadow:0 8px 24px #0008;pointer-events:none;transition:opacity .25s}
+body.host .toast{background:#f1f1f4;color:#111}
 body{font-family:'Chakra Petch','Noto Sans JP',system-ui,sans-serif;color:var(--tx);min-height:100vh;font-size:16px;
 background:
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Ccircle cx='88' cy='88' r='60' fill='none' stroke='%23fff' stroke-opacity='.07' stroke-width='26'/%3E%3Cpath d='M118 118 L168 168' stroke='%23c63527' stroke-opacity='.35' stroke-width='30' stroke-linecap='round'/%3E%3C/svg%3E") right -170px top 40px/560px no-repeat,
@@ -266,12 +292,24 @@ W.leaveRoom=async()=>{
 };
 W.copyInvite=async()=>{
   const u=location.origin+location.pathname+'?room='+roomId;
-  try{await navigator.clipboard.writeText(u);const b=$('btnInvite'),h=b.innerHTML;b.textContent='✓ コピー済み';setTimeout(()=>b.innerHTML=h,2000)}
+  try{await navigator.clipboard.writeText(u);toast('招待リンクをコピーしました')}
   catch(e){prompt('このリンクを参加者に送ってください',u)}
 };
+let toastT=0;
+function toast(msg){let e=$('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';document.body.appendChild(e)}
+  e.textContent=msg;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,1800)}
+/* type=number の入力欄に、上下の矢印ボタンを付ける */
+const CHEV=d=>`<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d?'M2.5 4.5 6 8l3.5-3.5':'M2.5 7.5 6 4l3.5 3.5'}"/></svg>`;
+function spinify(root=document){root.querySelectorAll('input[type=number]:not([data-sp])').forEach(el=>{
+  el.dataset.sp=1;const w=document.createElement('span');w.className='nst '+(el.dataset.wrap||'');el.replaceWith(w);w.appendChild(el);
+  const sp=document.createElement('span');sp.className='sp';sp.innerHTML=`<button type="button" tabindex="-1" aria-label="増やす">${CHEV(0)}</button><button type="button" tabindex="-1" aria-label="減らす">${CHEV(1)}</button>`;w.appendChild(sp);
+  sp.children[0].onclick=()=>{el.stepUp();el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))};
+  sp.children[1].onclick=()=>{el.stepDown();el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))};
+})}
 W.openModal=id=>$(id).classList.remove('hidden');
 W.closeModal=id=>$(id).classList.add('hidden');
-W.addEventListener('keydown',e=>{if(e.key==='Escape')['editModal','botModal','settingsModal'].forEach(W.closeModal)});
+W.addEventListener('keydown',e=>{if(e.key==='Escape')['editModal','botModal','settingsModal','mxModal'].forEach(W.closeModal)});
+spinify();
 
 function enter(){
   const mo=mode==='mochi';
@@ -605,13 +643,22 @@ function drawMatrix(){
     for(let s=1;s<=n;s++){
       const v=row['set_'+s],has=v!=null;if(has)sum+=+v;
       h+=p.order===s?'<td class="text-center text-xs" style="color:var(--yl)">出題</td>'
-        :isHost?`<td class="text-center"><input type="number" value="${has?+v:''}" placeholder="-" onchange="mCell(${p.order},${s},this.value)" class="num text-base w-16 bg-transparent text-center py-1.5 font-bold outline-none focus:bg-[#0c2a4a]" style="color:${col(+v)}"></td>`
+        :isHost?`<td class="text-center p-1"><button class="mxc num text-base" onclick="mxOpen(${p.order},${s})" style="color:${has?col(+v):'var(--mu)'}">${has?sgn(+v):'-'}</button></td>`
         :`<td class="num text-base text-center font-bold" style="color:${col(+v)}">${has?sgn(+v):'-'}</td>`;
     }
     h+=`<td class="num text-base text-center font-black sticky right-0 z-10" style="background:#060a18;color:var(--cy)">${sum}</td></tr>`;
   });
-  $('mxBox').innerHTML=h+'</tbody></table>';$('mxHead').textContent=isHost?'対戦表（タップして修正できます）':'対戦表（閲覧のみ）';
+  $('mxBox').innerHTML=h+'</tbody></table>';$('mxHead').textContent=isHost?'対戦表（セルをクリックして修正）':'対戦表（閲覧のみ）';
 }
+/* 対戦表の修正：セルをタップ→小窓で入力→保存で確定 */
+let mxT=null;
+W.mxOpen=(o,s)=>{if(!isHost)return;const p=byO(o),q=byO(s),v=(mM['p_'+o]||{})['set_'+s];mxT={o,s};
+  $('mxWho').textContent=`#${o} ${p?p.name:''}`;$('mxSet').textContent=`Set${s}`+(q?`（出題: ${q.name}）`:'');
+  $('mxVal').value=v==null?'':v;$('mxOld').textContent=v==null?'未入力':sgn(+v)+' pt';W.openModal('mxModal');setTimeout(()=>$('mxVal').select(),30)};
+W.mxStep=d=>{const e=$('mxVal');e.value=(parseInt(e.value)||0)+d};
+W.mxSave=async(clear)=>{if(!mxT)return;const raw=clear?'':$('mxVal').value.trim();
+  if(raw!==''&&!/^[-+]?\d+$/.test(raw))return alert('整数を入力してください');
+  await W.mCell(mxT.o,mxT.s,raw);W.closeModal('mxModal');toast(`#${mxT.o} の Set${mxT.s} を${raw===''?'空欄に':raw+' pt に'}しました`);mxT=null};
 W.mCell=async(o,s,raw)=>{
   if(!isHost)return;const k='p_'+o,v=raw===''?null:parseInt(raw),row={...(mM[k]||{})};
   if(v!=null&&isNaN(v))return alert('数字を入力してください');
@@ -750,7 +797,7 @@ W.exportMatrixCSV=()=>{
     </div>
     <div id="createSizeBox" class="hidden">
       <label class="text-sm mu block mb-1">参加人数（＝セット数・あとで名簿から変更可）</label>
-      <input type="number" id="createSize" value="34" min="2" max="99" class="inp num text-xl font-bold">
+      <input type="number" id="createSize" value="34" min="2" max="99" data-wrap="w-full" class="inp num text-xl font-bold !text-left flex-1">
     </div>
     <div>
       <label class="text-sm mu block mb-1">参加パスワード（任意）</label>
@@ -953,10 +1000,31 @@ W.exportMatrixCSV=()=>{
   <div class="pn w-full max-w-lg space-y-3">
     <div class="flex justify-between items-center"><b class="hd text-sm">問題を手入力・修正</b><button onclick="closeModal('editModal')" class="text-2xl mu px-2">&times;</button></div>
     <p class="text-xs mu">入力した内容はすぐ問読みカードに反映されます。「1. この問題を表示」を押すまで参加者には見えません。</p>
-    <div class="flex items-center gap-2 text-sm"><span class="mu">問題番号 Q</span><input type="number" id="hostQNum" value="1" min="1" max="999" oninput="if(this.value.length>3)this.value=this.value.slice(0,3)" onchange="loadQ(this.value)" class="inp !w-20 text-center !py-1 num font-bold"></div>
+    <div class="flex items-center gap-2 text-sm"><span class="mu">問題番号 Q</span><input type="number" id="hostQNum" value="1" min="1" max="999" oninput="if(this.value.length>3)this.value=this.value.slice(0,3)" onchange="loadQ(this.value)" class="inp !w-16 text-center !py-1 num font-bold"></div>
     <textarea id="hostQText" rows="3" placeholder="問題文" oninput="refreshReader()" class="inp"></textarea>
     <div class="grid grid-cols-2 gap-1.5"><input id="hostAText" placeholder="正解" oninput="refreshReader()" class="inp"><input id="hostCText" placeholder="解説（任意）" oninput="refreshReader()" class="inp"></div>
     <button onclick="closeModal('editModal')" class="btn sel w-full">OK</button>
+  </div>
+</div>
+
+<!-- 小窓：対戦表の得点修正 -->
+<div id="mxModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3" style="background:#000c;backdrop-filter:blur(4px)" onclick="if(event.target===this)closeModal('mxModal')">
+  <div class="pn w-full max-w-sm space-y-4">
+    <div class="flex justify-between items-start gap-2">
+      <div class="min-w-0"><b class="hd text-sm">得点を修正</b><div id="mxWho" class="text-lg font-bold mt-1 truncate">--</div><div id="mxSet" class="text-xs mu truncate">--</div></div>
+      <button onclick="closeModal('mxModal')" class="text-2xl mu px-2">&times;</button>
+    </div>
+    <div class="flex items-center gap-2">
+      <button class="btn !px-0 w-14 text-2xl" onclick="mxStep(-1)" aria-label="1減らす">−</button>
+      <input id="mxVal" type="text" inputmode="numeric" placeholder="-" onkeydown="if(event.key==='Enter')mxSave()" class="inp num text-3xl font-black text-center flex-1 !py-2.5">
+      <button class="btn !px-0 w-14 text-2xl" onclick="mxStep(1)" aria-label="1増やす">＋</button>
+    </div>
+    <p class="text-xs mu">修正前: <span id="mxOld" class="num font-bold"></span>　マイナスは「-2」のように入力</p>
+    <div class="grid grid-cols-3 gap-2">
+      <button class="btn ghost sm !py-3" onclick="mxSave(true)">空欄にする</button>
+      <button class="btn ghost sm !py-3" onclick="closeModal('mxModal')">キャンセル</button>
+      <button class="btn sel sm !py-3" onclick="mxSave()">保存</button>
+    </div>
   </div>
 </div>
 
