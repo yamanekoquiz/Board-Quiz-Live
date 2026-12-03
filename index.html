@@ -48,8 +48,9 @@ select.inp option{background:#00113d;color:var(--tx)}
 ::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:8px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:#ffffff73;background-clip:padding-box}
 ::-webkit-scrollbar-corner{background:transparent}
-.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:12px 4px;font-size:14px;line-height:1.2}
-.act b.num{font-size:26px;line-height:1.1}
+.act{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 14px;font-size:15px;line-height:1.2}
+.act b.num{font-size:24px;line-height:1.1}
+#mBtns .act{flex-direction:column;justify-content:center;gap:2px}
 .act.big{padding:24px 10px;font-size:19px}
 .act.big b.num{font-size:32px}
 /* 解答者画面：画面の高さぴったりに収める（はみ出す分は問題文の中だけスクロール） */
@@ -73,6 +74,8 @@ body.pv .credit{padding-bottom:4px}
 .ansp .lbl{color:var(--rd)}
 /* 問題番号チップ */
 .qchip{display:inline-flex;align-items:center;gap:8px}
+.wchip{margin-left:4px;padding:3px 9px;border-radius:999px;background:#ffffff1f;border:1px solid #ffffff40;font-size:12px;font-weight:800;white-space:nowrap}
+.wchip b{font-size:17px;margin:0 1px}
 .howto li{margin-left:1.1em;list-style:decimal;margin-top:3px}
 .glitch{animation:gl .35s steps(2) 1}
 @keyframes gl{0%{transform:translateX(-4px);text-shadow:2px 0 var(--mg),-2px 0 var(--cy)}50%{transform:translateX(4px)}100%{transform:none}}
@@ -171,7 +174,7 @@ W.authScreen=s=>{
 /* ---------- 起動 ---------- */
 W.addEventListener('DOMContentLoaded',()=>{
   /* 3列×2段：上段＝正解（通常・早押し・起立）、下段＝誤答 */
-  $('btnScoreBox').innerHTML=['win','lose'].map(r=>['norm','fast','stand'].map(t=>{const k=t+'_'+r;
+  $('btnScoreBox').innerHTML=['fast','stand','norm'].map(t=>['win','lose'].map(r=>{const k=t+'_'+r;
     return `<button id="b_${k}" onclick="submitAction('${k}')" class="btn act ${r}"><span>${LBL[k]}</span><b id="bd_${k}" class="num"></b></button>`}).join('')).join('');
   if(LS.quiz_host_last)$('resumeBtn').classList.remove('hidden');
   if(roomId&&(isHost||(mode==='mochi'?myOrder:pid)))return enter();
@@ -295,7 +298,7 @@ function bind(){
     const st=s.val();if(!st)return;const prev=state;state=st;
     if(isHost&&!hostInit){
       hostInit=true;cfg={...DEF,...st.pointConfig};drawSteppers();
-      const n=st.status==='closed'?st.qNum+1:st.qNum;$('hostQNum').value=n;loadQ(n-1);
+      const n=Math.min(999,st.status==='closed'?st.qNum+1:st.qNum);$('hostQNum').value=n;loadQ(n-1);
     }
     drawPlayer();progress();hl();
     if(prev&&prev.status!=='answer'&&st.status==='answer'){const e=$('pQText');e.classList.remove('glitch');void e.offsetWidth;e.classList.add('glitch')}
@@ -327,7 +330,13 @@ function progress(){
   if(!state)return;const k='q'+(state.qNum||1),n=Object.keys(players).length;
   const d=Object.values(players).filter(p=>p.history?.[k]?.action).length,pc=n?Math.round(d/n*100):0;
   $('hostSubmissionText').textContent=`採点済 ${d}/${n}人`;$('hostProgressBar').style.width=pc+'%';
-  $('playerSubmissionText').textContent=`${d} / ${n}人`;$('playerProgressBar').style.width=pc+'%';
+  $('playerSubmissionText').textContent=`${d} / ${n}人`;$('playerProgressBar').style.width=pc+'%';drawWin();
+}
+/* 正解者は人数のみ（問題番号の横） */
+function drawWin(){
+  const w=$('pWin');if(!w||!state)return;const sb=state.status==='standby';w.classList.toggle('hidden',sb);if(sb)return;
+  const k='q'+state.qNum,n=state.status==='closed'&&state.result?state.result.n||0:Object.values(players).filter(p=>WINS.includes(p.history?.[k]?.action)).length;
+  w.querySelector('b').textContent=n;
 }
 function hl(){
   const a=state&&players[pid]?.history?.['q'+state.qNum]?.action;
@@ -343,11 +352,9 @@ function drawPlayer(){
   const b=$('pStatusBadge');
   b.textContent=sb?'待機中':on?'採点できます':'締切済み';
   b.style.color=on?'var(--cy)':'var(--mu)';
-  /* 締切後は「何人正解・ボーナス・誰が取ったか」を問題カードに残す（バナーを見逃しても確認できる） */
-  const r=s.status==='closed'&&s.result,rb=$('pResult');rb.classList.toggle('hidden',!r);
-  if(r){const nm=r.names||[];
-    $('pResultHead').textContent=`正解者 ${r.n||0}人`+(r.bonus?`　${r.title.replace(/（\d+人）/,'')} +${r.bonus}pt`:'');
-    $('pResultNames').textContent=r.bonus&&nm.length?nm.join('、'):'';}
+  /* 問題文は長さに応じて文字を少し小さくし、100字程度までスクロールなしで見せる */
+  const ql=sb?0:(s.qText||'').length;$('pQText').style.fontSize=ql>70?'15.5px':ql>45?'17px':'';
+  drawWin();
   $('pHint').textContent=sb?'出題者が問題を表示すると、下のボタンで採点できます'
     :on?'正解を見て、自分の結果を1つ選んでください（押し直しOK）':'締め切られました。次の問題をお待ちください';
 }
@@ -363,7 +370,6 @@ function showBonus(r,q){
   const mine=!isHost&&WINS.includes(players[pid]?.history?.['q'+q]?.action),nm=r.names||[];
   $('bonusTitle').textContent=r.title;
   $('bonusDetail').textContent=mine?`あなたに +${r.bonus}pt！`:`正解者に +${r.bonus}pt`;
-  $('bonusNames').textContent=nm.join('、');
   const b=$('bonusBanner');clearTimeout(bnT);
   b.classList.remove('hidden','animate-bonus');void b.offsetWidth;b.classList.add('animate-bonus');bnT=setTimeout(W.hideBonus,5000);
 }
@@ -397,10 +403,11 @@ function loadQ(i){
   if(!it&&state?.status==='answer'&&state.qNum===i+1){$('hostQText').value=state.qText;$('hostAText').value=state.aText;$('hostCText').value=state.cText||''}
   refreshReader();if(isHost)drawList();
 }
-W.loadQ=i=>loadQ(+i-1);
-const stepQ=d=>{const v=Math.max(1,(+$('hostQNum').value||1)+d);$('hostQNum').value=v;loadQ(v-1)};
+W.loadQ=i=>{const v=clampQ(i);$('hostQNum').value=v;loadQ(v-1)};
+const clampQ=v=>Math.min(999,Math.max(1,Math.floor(+v)||1));
+const stepQ=d=>{const v=clampQ((+$('hostQNum').value||1)+d);$('hostQNum').value=v;loadQ(v-1)};
 W.hostPrevQuestion=()=>stepQ(-1);W.hostNextQuestionManual=()=>stepQ(1);
-W.hostActionOpenCurrent=()=>set(ref(db,`${R()}/gameState`),{qNum:+$('hostQNum').value||1,qText:$('hostQText').value,aText:$('hostAText').value,cText:$('hostCText').value,pointConfig:cfg,status:'answer'});
+W.hostActionOpenCurrent=()=>set(ref(db,`${R()}/gameState`),{qNum:clampQ($('hostQNum').value),qText:$('hostQText').value,aText:$('hostAText').value,cText:$('hostCText').value,pointConfig:cfg,status:'answer'});
 W.hostActionCloseAndNext=async()=>{
   const res=await bonuses(state.qNum);
   await update(ref(db,`${R()}/gameState`),{status:'closed',result:res});
@@ -476,6 +483,7 @@ W.handleCSVUpload=e=>{
     if(rows[0]?.some(c=>/^(正解|答え?|解答|answer)$/i.test(c)))rows.shift();
     questions=rows.filter(c=>c.length>=2).map(c=>/^\d+$/.test(c[0])&&c.length>=3?{q:c[1],a:c[2],c:c[3]||''}:{q:c[0],a:c[1],c:c[2]||''});
     if(!questions.length)return alert('CSVの形式を認識できませんでした');
+    if(questions.length>999){questions=questions.slice(0,999);alert('問題は999問までです。1000問目以降は読み込みません')}
     LS.quiz_questions=JSON.stringify(questions);alert(`${questions.length} 問読み込みました`);drawList();W.hostSelectQuestionByIndex(0);
   };
   rd.readAsArrayBuffer(f);e.target.value='';
@@ -650,7 +658,6 @@ W.exportMatrixCSV=()=>{
     <div class="p-4 text-center" style="background:linear-gradient(120deg,var(--rd),#8a2140 55%,var(--nv));color:#fff;border:2px solid #fff;box-shadow:0 0 34px #c63527aa">
       <div id="bonusTitle" class="text-base font-black">BONUS</div>
       <div id="bonusDetail" class="text-2xl font-black mt-0.5">+2pt</div>
-      <div id="bonusNames" class="text-sm font-bold mt-2 leading-snug"></div>
       <div class="text-[11px] font-bold mt-2 opacity-70">タップで閉じる</div>
     </div>
   </div>
@@ -804,7 +811,7 @@ W.exportMatrixCSV=()=>{
 
       <div id="pCard" class="pn mg !py-3 flex flex-col gap-2.5">
         <div class="flex justify-between items-center shrink-0">
-          <span class="qchip"><i class="mark w-9 h-9" title="問題"></i><span id="pQNum" class="hd text-3xl font-black leading-none">1</span></span>
+          <span class="qchip"><i class="mark w-8 h-8" title="問題"></i><span id="pQNum" class="hd text-3xl font-black leading-none">1</span><span id="pWin" class="wchip hidden">正解 <b class="num">0</b>人</span></span>
           <span id="pStatusBadge" class="text-xs font-bold px-2.5 py-1 border border-current mu rounded-lg">待機中</span>
         </div>
         <div id="pQText" class="text-lg font-bold leading-relaxed min-h-[40px] overflow-y-auto">出題待機中…</div>
@@ -815,16 +822,12 @@ W.exportMatrixCSV=()=>{
           </div>
           <div id="pSub" class="space-y-2 overflow-y-auto" style="max-height:22vh">
             <div id="pCommentBox" class="hidden px-3 py-2 text-sm leading-relaxed rounded-xl" style="background:#00113d;border:1px solid #ffffff26"><span id="pCText">--</span></div>
-            <div id="pResult" class="hidden px-3 py-2 rounded-xl" style="background:#c6352726;border:1px solid var(--mg)">
-              <div id="pResultHead" class="text-sm font-black" style="color:var(--yl)"></div>
-              <div id="pResultNames" class="text-sm font-bold mt-0.5 leading-snug" style="overflow-wrap:anywhere"></div>
-            </div>
           </div>
         </div>
       </div>
 
       <p id="pHint" class="text-xs text-center font-bold" style="color:var(--yl)"></p>
-      <div id="btnScoreBox" class="off grid grid-cols-3 gap-2"></div>
+      <div id="btnScoreBox" class="off grid grid-cols-2 gap-2"></div>
     </div>
 
     <!-- 順位表 -->
@@ -946,7 +949,7 @@ W.exportMatrixCSV=()=>{
   <div class="pn w-full max-w-lg space-y-3">
     <div class="flex justify-between items-center"><b class="hd text-sm">問題を手入力・修正</b><button onclick="closeModal('editModal')" class="text-2xl mu px-2">&times;</button></div>
     <p class="text-xs mu">入力した内容はすぐ問読みカードに反映されます。「1. この問題を表示」を押すまで参加者には見えません。</p>
-    <div class="flex items-center gap-2 text-sm"><span class="mu">問題番号 Q</span><input type="number" id="hostQNum" value="1" min="1" onchange="loadQ(this.value)" class="inp !w-20 text-center !py-1 num font-bold"></div>
+    <div class="flex items-center gap-2 text-sm"><span class="mu">問題番号 Q</span><input type="number" id="hostQNum" value="1" min="1" max="999" oninput="if(this.value.length>3)this.value=this.value.slice(0,3)" onchange="loadQ(this.value)" class="inp !w-20 text-center !py-1 num font-bold"></div>
     <textarea id="hostQText" rows="3" placeholder="問題文" oninput="refreshReader()" class="inp"></textarea>
     <div class="grid grid-cols-2 gap-1.5"><input id="hostAText" placeholder="正解" oninput="refreshReader()" class="inp"><input id="hostCText" placeholder="解説（任意）" oninput="refreshReader()" class="inp"></div>
     <button onclick="closeModal('editModal')" class="btn sel w-full">OK</button>
