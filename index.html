@@ -48,10 +48,18 @@ select.inp option{background:#00113d;color:var(--tx)}
 ::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:8px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:#ffffff73;background-clip:padding-box}
 ::-webkit-scrollbar-corner{background:transparent}
-.act{display:flex;justify-content:space-between;align-items:center;padding:16px 14px;font-size:16px}
-.act.big{flex-direction:column;gap:4px;padding:24px 10px;font-size:19px}
-.act b.num{font-size:24px;line-height:1.1}
-.act.big b.num{font-size:32px;line-height:1.1}
+.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:12px 4px;font-size:14px;line-height:1.2}
+.act b.num{font-size:26px;line-height:1.1}
+.act.big{padding:24px 10px;font-size:19px}
+.act.big b.num{font-size:32px}
+/* 解答者画面：画面の高さぴったりに収める（はみ出す分は問題文の中だけスクロール） */
+body.pv #mainAppView{height:100vh;height:100dvh;min-height:0;padding-bottom:0}
+body.pv main{display:flex;flex-direction:column;min-height:0;padding-top:10px;padding-bottom:6px}
+body.pv #playerView{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
+body.pv #playerView>*{margin:0!important;flex-shrink:0}
+body.pv #pCard{flex:1 1 0;min-height:150px}
+body.pv #pQText{flex:1 1 0;min-height:0}
+body.pv .credit{padding-bottom:4px}
 .off{opacity:.32;pointer-events:none;transition:opacity .2s}
 .tab{padding:7px 10px;white-space:nowrap;color:var(--mu);font-size:13px;font-weight:700;border-radius:7px}.tab.on{background:#fff;color:var(--nv)}
 .tabs{border:1px solid #ffffff33;border-radius:9px;padding:2px}
@@ -125,7 +133,7 @@ body.host .bar{background:#1c1c22;border-color:#2e2e36}
 body.host .bar i{background:linear-gradient(90deg,#3657b3,#8fb0ff)}
 body.host .tag{border-radius:4px}
 body.host .ans{background:var(--nv)!important;border-color:#3657b3!important;border-radius:8px}
-body.host .ans span:first-child{color:#c9d6ff!important}
+body.host .ansA{color:#ff8f7f}
 body.host #mxBox thead th{background:#141418}
 body.host .ql{background:#101014!important;border-radius:6px}
 </style>
@@ -162,8 +170,9 @@ W.authScreen=s=>{
 
 /* ---------- 起動 ---------- */
 W.addEventListener('DOMContentLoaded',()=>{
-  $('btnScoreBox').innerHTML=['fast','stand','norm'].map(t=>['win','lose'].map(r=>{const k=t+'_'+r;
-    return `<button id="b_${k}" onclick="submitAction('${k}')" class="btn act ${r} ${t==='norm'?'big':''}"><span>${LBL[k]}</span><b id="bd_${k}" class="num"></b></button>`}).join('')).join('');
+  /* 3列×2段：上段＝正解（通常・早押し・起立）、下段＝誤答 */
+  $('btnScoreBox').innerHTML=['win','lose'].map(r=>['norm','fast','stand'].map(t=>{const k=t+'_'+r;
+    return `<button id="b_${k}" onclick="submitAction('${k}')" class="btn act ${r}"><span>${LBL[k]}</span><b id="bd_${k}" class="num"></b></button>`}).join('')).join('');
   if(LS.quiz_host_last)$('resumeBtn').classList.remove('hidden');
   if(roomId&&(isHost||(mode==='mochi'?myOrder:pid)))return enter();
   const u=new URLSearchParams(location.search).get('room');
@@ -275,6 +284,7 @@ function enter(){
 W.setTab=t=>{
   ['player','scoreboard','host'].forEach(n=>{$('tab-'+n).classList.toggle('on',n===t);$(n==='player'?'playerView':n==='scoreboard'?'scoreboardView':'hostView').classList.toggle('hidden',n!==t)});
   $('stickyMyBar').classList.toggle('hidden',t!=='scoreboard'||isHost);
+  document.body.classList.toggle('pv',t==='player'&&!isHost);
 };
 
 /* ---------- Firebase 購読 ---------- */
@@ -326,7 +336,7 @@ function hl(){
 function drawPlayer(){
   const s=state,c={...DEF,...s.pointConfig};for(const k in LBL)$('bd_'+k).textContent=fmt(c[k]);
   const sb=s.status==='standby',on=s.status==='answer';
-  $('pQNum').textContent='Q'+s.qNum;$('pQText').textContent=sb?'出題待機中…':(s.qText||'問題なし');
+  $('pQNum').textContent=s.qNum;$('pQText').textContent=sb?'出題待機中…':(s.qText||'問題なし');
   $('pAnsBox').classList.toggle('hidden',sb);$('pAText').textContent=s.aText||'解答なし';
   $('pCommentBox').classList.toggle('hidden',!(s.cText||'').trim());$('pCText').textContent=s.cText||'';
   $('btnScoreBox').classList.toggle('off',!on);
@@ -778,42 +788,43 @@ W.exportMatrixCSV=()=>{
   <main class="flex-1 p-3.5 space-y-4">
 
     <!-- 解答者画面 -->
-    <div id="playerView" class="space-y-4">
-      <div class="pn space-y-3">
-        <div class="flex justify-between items-baseline">
-          <span class="text-sm mu font-bold">現在の得点</span>
-          <div class="flex items-baseline gap-1.5">
-            <span id="myCurrentScore" class="hd text-5xl font-black">0</span>
-            <span class="num text-base mu font-bold">pts</span>
-          </div>
+    <!-- スマホ1画面に「得点・問題・ボタン」を収める。長い問題文はカード内だけスクロール -->
+    <div id="playerView" class="space-y-3">
+      <div id="pScore" class="pn !py-2.5 flex items-center gap-4">
+        <div class="flex items-baseline gap-1.5 shrink-0">
+          <span class="text-xs mu font-bold">得点</span>
+          <span id="myCurrentScore" class="hd text-4xl font-black leading-none">0</span>
+          <span class="num text-xs mu font-bold">pts</span>
         </div>
-        <div class="space-y-1.5 pt-1">
-          <div class="flex justify-between text-sm mu"><span>みんなの採点進捗</span><span id="playerSubmissionText" class="num font-bold text-white">0 / 0人</span></div>
+        <div class="flex-1 min-w-0 space-y-1">
+          <div class="flex justify-between text-[11px] mu"><span>みんなの採点</span><span id="playerSubmissionText" class="num font-bold text-white">0 / 0人</span></div>
           <div class="bar"><i id="playerProgressBar"></i></div>
         </div>
       </div>
 
-      <div class="pn mg space-y-3">
-        <div class="flex justify-between items-center">
-          <span class="qchip"><i class="mark w-7 h-7"></i><span id="pQNum" class="hd text-2xl font-black">Q1</span></span>
+      <div id="pCard" class="pn mg !py-3 flex flex-col gap-2.5">
+        <div class="flex justify-between items-center shrink-0">
+          <span class="qchip"><i class="mark w-9 h-9" title="問題"></i><span id="pQNum" class="hd text-3xl font-black leading-none">1</span></span>
           <span id="pStatusBadge" class="text-xs font-bold px-2.5 py-1 border border-current mu rounded-lg">待機中</span>
         </div>
-        <div id="pQText" class="text-lg font-bold leading-relaxed min-h-[48px] flex items-center">出題待機中…</div>
-        <div id="pAnsBox" class="hidden space-y-2.5 pt-2.5 border-t border-[#1e3066]">
-          <div class="ansp p-3 pl-4">
-            <span class="lbl text-xs font-bold block">正解</span>
-            <span id="pAText" class="text-2xl font-black">--</span>
+        <div id="pQText" class="text-lg font-bold leading-relaxed min-h-[40px] overflow-y-auto">出題待機中…</div>
+        <div id="pAnsBox" class="hidden space-y-2 shrink-0">
+          <div class="ansp px-4 py-2.5 flex items-baseline gap-2">
+            <span class="lbl num text-xl font-black shrink-0">A.</span>
+            <span id="pAText" class="text-2xl font-black leading-tight" style="overflow-wrap:anywhere">--</span>
           </div>
-          <div id="pCommentBox" class="hidden p-3 text-sm leading-relaxed rounded-xl" style="background:#00113d;border:1px solid #ffffff26"><span id="pCText">--</span></div>
-          <div id="pResult" class="hidden p-3 rounded-xl" style="background:#c6352726;border:1px solid var(--mg)">
-            <div id="pResultHead" class="text-sm font-black" style="color:var(--yl)"></div>
-            <div id="pResultNames" class="text-sm font-bold mt-1 leading-snug" style="overflow-wrap:anywhere"></div>
+          <div id="pSub" class="space-y-2 overflow-y-auto" style="max-height:22vh">
+            <div id="pCommentBox" class="hidden px-3 py-2 text-sm leading-relaxed rounded-xl" style="background:#00113d;border:1px solid #ffffff26"><span id="pCText">--</span></div>
+            <div id="pResult" class="hidden px-3 py-2 rounded-xl" style="background:#c6352726;border:1px solid var(--mg)">
+              <div id="pResultHead" class="text-sm font-black" style="color:var(--yl)"></div>
+              <div id="pResultNames" class="text-sm font-bold mt-0.5 leading-snug" style="overflow-wrap:anywhere"></div>
+            </div>
           </div>
         </div>
       </div>
 
-      <p id="pHint" class="text-sm text-center font-bold" style="color:var(--yl)"></p>
-      <div id="btnScoreBox" class="off grid grid-cols-2 gap-3"></div>
+      <p id="pHint" class="text-xs text-center font-bold" style="color:var(--yl)"></p>
+      <div id="btnScoreBox" class="off grid grid-cols-3 gap-2"></div>
     </div>
 
     <!-- 順位表 -->
@@ -844,9 +855,9 @@ W.exportMatrixCSV=()=>{
             <div class="flex gap-1.5"><button onclick="hostPrevQuestion()" class="btn sm">← 前へ</button><button onclick="hostNextQuestionManual()" class="btn sm">次へ →</button></div>
           </div>
           <div id="readerQText" class="text-xl lg:text-3xl font-bold leading-relaxed min-h-[68px]">（問題文をセットしてください）</div>
-          <div class="ans flex justify-between items-center gap-3 px-3.5 py-3" style="background:#06283a;border:1px solid var(--cy)">
-            <span class="text-sm font-bold shrink-0" style="color:var(--cy)">正解</span>
-            <span id="readerAText" class="text-2xl lg:text-4xl font-black text-right">--</span>
+          <div class="ans flex items-baseline gap-2.5 px-3.5 py-3" style="background:#06283a;border:1px solid var(--cy)">
+            <span class="ansA text-xl lg:text-3xl font-black shrink-0">A.</span>
+            <span id="readerAText" class="text-2xl lg:text-4xl font-black" style="overflow-wrap:anywhere">--</span>
           </div>
           <div id="readerCBox" class="hidden px-3.5 py-2.5" style="background:#050813;border:1px solid var(--ln)">
             <span class="text-xs mu block">解説</span><span id="readerCText" class="text-base">--</span>
