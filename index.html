@@ -42,8 +42,38 @@ select.inp option{background:#050814;color:var(--tx)}
 .glitch{animation:gl .35s steps(2) 1}
 @keyframes gl{0%{transform:translateX(-4px);text-shadow:2px 0 var(--mg),-2px 0 var(--cy)}50%{transform:translateX(4px)}100%{transform:none}}
 @keyframes bonusPop{0%{transform:scale(.8) translateY(20px);opacity:0}15%{transform:scale(1.05);opacity:1}25%,85%{transform:scale(1);opacity:1}100%{transform:scale(.9) translateY(-20px);opacity:0}}
-.animate-bonus{animation:bonusPop 3.2s cubic-bezier(.16,1,.3,1) forwards}
+.animate-bonus{animation:bonusPop 5s cubic-bezier(.16,1,.3,1) forwards}
 @media (prefers-reduced-motion:reduce){.glitch,.animate-bonus{animation:none}}
+/* ボーナス表示：外枠で中央寄せし、アニメーションは内側だけに掛ける（transformの上書きで右に見切れるのを防ぐ） */
+#bonusWrap{position:fixed;top:76px;left:0;right:0;display:flex;justify-content:center;padding:0 12px;z-index:80;pointer-events:none}
+#bonusBanner{pointer-events:auto;width:100%;max-width:440px;cursor:pointer}
+#bonusNames{max-height:28vh;overflow-y:auto;overflow-wrap:anywhere}
+#mxBox thead th{position:sticky;top:0;z-index:15;background:#0a0f22}
+#mxBox thead th:first-child,#mxBox thead th:last-child{z-index:25}
+/* ===== 出題者・GM（パソコン）: 画面いっぱいの3カラム ===== */
+@media (min-width:1024px){
+  body.host #mainAppView{max-width:1680px;height:100vh;min-height:0;padding-bottom:0}
+  body.host main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  body.host main>*{flex-shrink:0}
+  body.host #inviteBar{padding:8px 16px}
+  body.host #mochiView .rk{padding:7px 12px}
+  body.host #tabsQuiz,body.host #tabsMochi{display:none!important}
+  body.host #playerView,body.host #scoreboardView{display:none!important}
+  body.hq #hostView{display:grid!important;grid-template-columns:320px minmax(0,1fr) 340px;gap:16px;flex:1 1 0;min-height:0}
+  body.host #hostView>*{margin:0!important;min-height:0;overflow-y:auto}
+  body.host #hvList{overflow:hidden!important}
+  body.host #managerListItems{flex:1 1 0;min-height:0;max-height:none}
+  body.host #hvSide{overflow:hidden!important}
+  body.host #hostRankList{flex:1 1 0;min-height:0;overflow-y:auto;max-height:none}
+  body.host #mochiView:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.2fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head gm gm" "play total mx";gap:16px;flex:1 1 0;min-height:0}
+  body.host #mochiView>*{margin:0!important;min-height:0}
+  body.host #mHead{grid-area:head}
+  body.host #mGm{grid-area:gm}
+  body.host #mPlay{grid-area:play;display:block!important;overflow-y:auto}
+  body.host #mTotal{grid-area:total;display:block!important;overflow-y:auto}
+  body.host #mMatrix{grid-area:mx;display:flex!important;flex-direction:column}
+  body.host #mxBox{max-height:none!important;flex:1 1 0;min-height:0}
+}
 </style>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -66,7 +96,8 @@ const GROUPS=[['正解',[['norm_win','通常正解'],['fast_win','早押し正�
 
 let roomId=LS.quiz_room_id||null,pid=LS.quiz_player_id||null,isHost=LS.quiz_is_host==='true',mode=LS.quiz_mode||'quiz',myOrder=+LS.quiz_order||0,newMode='quiz',jr=null;
 const R=()=>`${mode==='mochi'?'motiyori_rooms':'rooms'}/${roomId}`;
-let questions=JSON.parse(LS.quiz_questions||'[]'),players={},state=null,cfg={...DEF},botT=[],lastBonusQ=0,hostInit=false,firstP=true;
+let questions=JSON.parse(LS.quiz_questions||'[]'),players={},state=null,cfg={...DEF},botT=[],hostInit=false,rankL=[],bnT=0;
+const SHORT={fast_win:'早押○',stand_win:'起立○',norm_win:'正解',fast_lose:'早押×',stand_lose:'起立×',norm_lose:'誤答',void:'無効'};
 
 /* ---------- 初期画面ナビゲーション ---------- */
 W.authScreen=s=>{
@@ -171,6 +202,8 @@ W.copyInvite=async()=>{
 
 function enter(){
   const mo=mode==='mochi';
+  document.body.classList.toggle('host',isHost);document.body.classList.toggle('hq',isHost&&!mo);
+  if(isHost&&!mo&&matchMedia('(min-width:1024px)').matches)$('editBox').open=true;
   $('authView').classList.add('hidden');$('mainAppView').classList.remove('hidden');
   $('badge').textContent=`ROOM ${roomId}`+(isHost?' / HOST':'');
   $('btnSet').classList.toggle('hidden',!isHost);
@@ -179,7 +212,7 @@ function enter(){
   $('mochiView').classList.toggle('hidden',!mo);
   ['tab-s-points','tab-s-questions'].forEach(i=>$(i).classList.toggle('hidden',mo));$('tab-s-roster').classList.toggle('hidden',!mo);
   if(mo){['playerView','scoreboardView','hostView'].forEach(i=>$(i).classList.add('hidden'));W.switchSettingsTab('roster');W.setMTab('play')}
-  else{$('tab-host').classList.toggle('hidden',!isHost);drawSteppers();W.switchSettingsTab('points');W.setTab(isHost?'host':'player')}
+  else{$('tab-host').classList.toggle('hidden',!isHost);drawSteppers();if(isHost)drawList();W.switchSettingsTab('points');W.setTab(isHost?'host':'player')}
   bind();
 }
 W.setTab=t=>{
@@ -199,7 +232,9 @@ function bind(){
     }
     drawPlayer();progress();hl();
     if(prev&&prev.status!=='answer'&&st.status==='answer'){const e=$('pQText');e.classList.remove('glitch');void e.offsetWidth;e.classList.add('glitch')}
-    if(isHost){drawHostBtns();botSim()}
+    /* 締め切った瞬間に、ボーナスがあれば全員の画面に表示 */
+    if(prev&&prev.status==='answer'&&st.status==='closed'&&st.result?.bonus)showBonus(st.result,st.qNum);
+    if(isHost){drawHostBtns();botSim();drawHostRank();drawList()}
   });
   onValue(ref(db,`${R()}/players`),s=>{
     players=s.val()||{};
@@ -211,10 +246,8 @@ function bind(){
       $('myCurrentScore').textContent=me.score;
       $('stickyMyRank').textContent=(me.tie?'T':'')+me.rank+'位';
       $('stickyMyScore').textContent=`${me.score} pts`;
-      const q=state?.qNum||1,h=me.history?.['q'+q];
-      if(h?.bonus&&lastBonusQ!==q){lastBonusQ=q;if(!firstP)banner(h.bonus,`+${h.bonusPts||''}pt`)}
     }
-    firstP=false;
+    rankL=L;if(isHost)drawHostRank();
     $('scoreboardList').innerHTML=L.length?L.map(p=>`<div class="rk ${p.id===pid&&!isHost?'me':''}"><div class="flex items-center gap-3 min-w-0">
       <span class="num text-lg w-11 text-center font-black shrink-0" style="color:${p.rank===1?'var(--yl)':p.rank===2?'#cfe0ff':p.rank===3?'#ff9a4d':'var(--mu)'}">${p.tie?'T':''}${p.rank}</span>
       <span class="text-base font-bold truncate">${esc(p.name)}${p.id===pid&&!isHost?'<span class="tag" style="color:var(--cy)">YOU</span>':''}${p.isBot?'<span class="tag mu">BOT</span>':''}</span></div>
@@ -243,6 +276,11 @@ function drawPlayer(){
   const b=$('pStatusBadge');
   b.textContent=sb?'待機中':on?'採点できます':'締切済み';
   b.style.color=on?'var(--cy)':'var(--mu)';
+  /* 締切後は「何人正解・ボーナス・誰が取ったか」を問題カードに残す（バナーを見逃しても確認できる） */
+  const r=s.status==='closed'&&s.result,rb=$('pResult');rb.classList.toggle('hidden',!r);
+  if(r){const nm=r.names||[];
+    $('pResultHead').textContent=`正解者 ${r.n||0}人`+(r.bonus?`　${r.title.replace(/（\d+人）/,'')} +${r.bonus}pt`:'');
+    $('pResultNames').textContent=r.bonus&&nm.length?nm.join('、'):'';}
   $('pHint').textContent=sb?'出題者が問題を表示すると、下のボタンで採点できます'
     :on?'正解を見て、自分の結果を1つ選んでください（押し直しOK）':'締め切られました。次の問題をお待ちください';
 }
@@ -254,9 +292,29 @@ W.submitAction=k=>{
     [`${R()}/players/${pid}/score`]:Object.values(h).reduce((s,v)=>s+(v.pts||0),0)});
   document.querySelectorAll('#btnScoreBox .act').forEach(b=>b.classList.toggle('sel',b.id==='b_'+k));
 };
-function banner(t,d){
-  const b=$('bonusBanner');$('bonusTitle').textContent=t;$('bonusDetail').textContent=d;
-  b.classList.remove('hidden','animate-bonus');void b.offsetWidth;b.classList.add('animate-bonus');setTimeout(()=>b.classList.add('hidden'),3200);
+function showBonus(r,q){
+  const mine=!isHost&&WINS.includes(players[pid]?.history?.['q'+q]?.action),nm=r.names||[];
+  $('bonusTitle').textContent=r.title;
+  $('bonusDetail').textContent=mine?`あなたに +${r.bonus}pt！`:`正解者に +${r.bonus}pt`;
+  $('bonusNames').textContent=nm.join('、');
+  const b=$('bonusBanner');clearTimeout(bnT);
+  b.classList.remove('hidden','animate-bonus');void b.offsetWidth;b.classList.add('animate-bonus');bnT=setTimeout(W.hideBonus,5000);
+}
+W.hideBonus=()=>{clearTimeout(bnT);$('bonusBanner').classList.add('hidden')};
+/* 出題者用：参加者の状況（今の問題で何を押したか＋得点） */
+function drawHostRank(){
+  if(!isHost)return;const k='q'+(state?.qNum||1),open=state&&state.status!=='standby',L=rankL;
+  let w=0,l=0,u=0;
+  $('hostRankList').innerHTML=L.length?L.map(p=>{
+    const a=p.history?.[k]?.action;
+    if(open){if(!a)u++;else if(WINS.includes(a))w++;else if(a!=='void')l++}
+    const tag=!open?'':a?`<span class="tag shrink-0" style="color:${WINS.includes(a)?'var(--cy)':a==='void'?'var(--mu)':'var(--mg)'}">${SHORT[a]||a}</span>`:'<span class="tag mu shrink-0">未</span>';
+    return `<div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-[#16224a] text-sm"><div class="flex items-center gap-2 min-w-0">
+      <span class="num w-8 text-center text-xs font-bold shrink-0" style="color:${p.rank===1?'var(--yl)':p.rank===2?'#cfe0ff':p.rank===3?'#ff9a4d':'var(--mu)'}">${p.tie?'T':''}${p.rank}</span>
+      <span class="truncate font-bold">${esc(p.name)}</span>${tag}</div>
+      <span class="num font-black shrink-0" style="color:${p.score>0?'var(--cy)':p.score<0?'var(--mg)':'var(--mu)'}">${p.score}</span></div>`}).join('')
+    :'<p class="text-sm mu text-center py-6">まだ参加者がいません</p>';
+  $('hostTally').textContent=open?`正解 ${w}　誤答 ${l}　未 ${u}`:'';
 }
 
 /* ---------- 出題者 ---------- */
@@ -270,15 +328,15 @@ W.refreshReader=refreshReader;
 function loadQ(i){
   const it=questions[i];$('hostQText').value=it?.q||'';$('hostAText').value=it?.a||'';$('hostCText').value=it?.c||'';
   if(!it&&state?.status==='answer'&&state.qNum===i+1){$('hostQText').value=state.qText;$('hostAText').value=state.aText;$('hostCText').value=state.cText||''}
-  refreshReader();
+  refreshReader();if(isHost)drawList();
 }
 W.loadQ=i=>loadQ(+i-1);
 const stepQ=d=>{const v=Math.max(1,(+$('hostQNum').value||1)+d);$('hostQNum').value=v;loadQ(v-1)};
 W.hostPrevQuestion=()=>stepQ(-1);W.hostNextQuestionManual=()=>stepQ(1);
 W.hostActionOpenCurrent=()=>set(ref(db,`${R()}/gameState`),{qNum:+$('hostQNum').value||1,qText:$('hostQText').value,aText:$('hostAText').value,cText:$('hostCText').value,pointConfig:cfg,status:'answer'});
 W.hostActionCloseAndNext=async()=>{
-  await bonuses(state.qNum);
-  await update(ref(db,`${R()}/gameState`),{status:'closed'});
+  const res=await bonuses(state.qNum);
+  await update(ref(db,`${R()}/gameState`),{status:'closed',result:res});
   stepQ(1);
 };
 function drawHostBtns(){
@@ -287,12 +345,13 @@ function drawHostBtns(){
   $('btnVoid').disabled=sb;$('btnVoid').textContent=sb?'問題を無効化':`Q${state.qNum} を無効化`;
 }
 async function bonuses(q){
-  if(!cfg.enable_bonus)return;
   const k='q'+q,ps=(await get(ref(db,`${R()}/players`))).val()||{};
   const win=Object.values(ps).filter(p=>WINS.includes(p.history?.[k]?.action)),n=win.length;
   let b=0,t='';
-  if(n===1&&cfg.solo_bonus>0){b=cfg.solo_bonus;t='単独正解 BONUS'}
-  else if(n&&n<=cfg.few_threshold&&cfg.few_bonus>0){b=cfg.few_bonus;t=`少数正解 BONUS (${n}人)`}
+  if(cfg.enable_bonus){
+    if(n===1&&cfg.solo_bonus>0){b=cfg.solo_bonus;t='単独正解ボーナス'}
+    else if(n&&n<=cfg.few_threshold&&cfg.few_bonus>0){b=cfg.few_bonus;t=`少数正解ボーナス（${n}人）`}
+  }
   const u={},names=[];
   Object.entries(ps).forEach(([id,p])=>{
     const h=p.history||{},e=h[k];if(!e||e.action==='void')return;
@@ -302,7 +361,7 @@ async function bonuses(q){
     u[base+'score']=Object.entries(h).reduce((s,[kk,v])=>s+(kk===k?pts:v.pts||0),0);
   });
   if(Object.keys(u).length)await update(ref(db),u);
-  if(b)banner(t,`+${b}pt (${names.join(', ')})`);
+  return {n,bonus:b,title:t,names:names.slice(0,60)};
 }
 /* 無効化の対象は「参加者に最後に表示した問題」。入力欄の番号（次の問題に進んでいる）は使わない */
 W.hostVoidCurrentQuestion=async()=>{
@@ -355,12 +414,14 @@ W.handleCSVUpload=e=>{
   rd.readAsArrayBuffer(f);e.target.value='';
 };
 function drawList(){
-  $('managerListItems').innerHTML=questions.length?questions.map((it,i)=>`<div class="flex justify-between gap-2 p-2.5 border border-[#1c2b5a] bg-[#0a0f22]">
-    <div class="text-sm flex-1"><b>Q${i+1}. ${esc(it.q)}</b><div style="color:var(--cy)">答: ${esc(it.a)}</div>${it.c?`<div class="text-xs mu">${esc(it.c)}</div>`:''}</div>
-    <button class="btn sm shrink-0" onclick="hostSelectQuestionByIndex(${i})">セット</button></div>`).join(''):'<p class="text-sm mu text-center py-3">CSV未読込</p>';
+  const cur=(+$('hostQNum').value||1)-1,shown=state&&state.status!=='standby'?state.qNum-1:-1;
+  $('managerListItems').innerHTML=questions.length?questions.map((it,i)=>`<div id="ql_${i}" onclick="hostSelectQuestionByIndex(${i})" class="cursor-pointer p-2.5 border bg-[#0a0f22]" style="border-color:${i===cur?'var(--cy)':'#1c2b5a'};${i===cur?'box-shadow:0 0 0 1px var(--cy)':''}">
+    <div class="text-sm"><b class="num text-xs" style="color:${i===cur?'var(--cy)':'var(--mu)'}">Q${i+1}</b>${i===shown?'<span class="tag" style="color:var(--yl)">表示中</span>':''}<div class="font-bold leading-snug mt-0.5">${esc(it.q)}</div><div class="text-xs mt-0.5" style="color:var(--cy)">答: ${esc(it.a)}</div></div></div>`).join('')
+    :'<p class="text-sm mu text-center py-6 leading-relaxed">CSVを読み込むと、ここに問題が並びます。<br>クリックで「次に出す問題」にセットできます。</p>';
+  if(matchMedia('(min-width:1024px)').matches)$('ql_'+cur)?.scrollIntoView({block:'nearest'});
 }
 W.hostSelectQuestionByIndex=i=>{if(!questions[i])return;$('hostQNum').value=i+1;loadQ(i);W.closeSettingsModal()};
-W.openSettingsModal=()=>{$('settingsModal').classList.remove('hidden');drawList()};
+W.openSettingsModal=()=>{$('settingsModal').classList.remove('hidden')};
 W.closeSettingsModal=()=>$('settingsModal').classList.add('hidden');
 W.switchSettingsTab=t=>{['points','questions','roster'].forEach(n=>{$('tab-s-'+n).classList.toggle('on',n===t);$('settingsTab-'+n).classList.toggle('hidden',n!==t)})};
 
@@ -396,8 +457,8 @@ function bindMochi(){
   onValue(ref(db,`${R()}/gameState`),s=>{const n=s.val()||{currentSet:1,status:'standby'};if(n.currentSet!==mS.currentSet)mH=[];mS=n;drawMochi()});
   onValue(ref(db,`${R()}/players`),s=>{mP=s.val()||{};drawMochi();drawClaims();
     if(isHost&&document.activeElement!==$('rosterText'))$('rosterText').value=mList().map(p=>`${p.order},${p.name}`).join('\n');
-    if(mTab==='matrix')drawMatrix()});
-  onValue(ref(db,`${R()}/matrix`),s=>{mM=s.val()||{};if(mTab==='matrix')drawMatrix()});
+    if(mTab==='matrix'||isHost)drawMatrix()});
+  onValue(ref(db,`${R()}/matrix`),s=>{mM=s.val()||{};if(mTab==='matrix'||isHost)drawMatrix()});
 }
 function drawMochi(){
   const L=mList(),n=nSets(),set=mS.currentSet||1,st=mS.status||'standby',pr=byO(set),done=st==='done';
@@ -454,6 +515,7 @@ W.mNext=async()=>{
   }catch(e){mBusy=0;alert('確定に失敗しました '+(e.code||e.message))}
 };
 function drawMatrix(){
+  const ae=document.activeElement;if(ae?.tagName==='INPUT'&&$('mxBox').contains(ae))return; /* 入力中のセルを書き換えない */
   const L=mList(),n=nSets();
   let h='<table class="min-w-full text-sm border-collapse"><thead><tr style="background:#0a0f22"><th class="p-2.5 text-left sticky left-0 z-20" style="background:#0a0f22;min-width:130px">解答者</th>';
   for(let s=1;s<=n;s++){const q=byO(s);h+=`<th class="p-2 text-center" style="min-width:68px"><div class="num text-sm">S${s}</div><div class="text-xs truncate" style="color:var(--yl);max-width:64px">${q?esc(q.name):'欠番'}</div></th>`}
@@ -516,9 +578,14 @@ W.exportMatrixCSV=()=>{
 </head>
 <body>
 
-<div id="bonusBanner" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-[80] pointer-events-none w-11/12 max-w-sm">
-  <div class="p-4 text-center" style="background:linear-gradient(90deg,var(--mg),var(--yl));color:#10001a;border:2px solid #fff;box-shadow:0 0 30px var(--mg)">
-    <div id="bonusTitle" class="num text-sm font-black">BONUS</div><div id="bonusDetail" class="num text-xl font-black mt-0.5">+2pt</div>
+<div id="bonusWrap">
+  <div id="bonusBanner" class="hidden" onclick="hideBonus()">
+    <div class="p-4 text-center" style="background:linear-gradient(90deg,var(--mg),var(--yl));color:#10001a;border:2px solid #fff;box-shadow:0 0 30px var(--mg)">
+      <div id="bonusTitle" class="text-base font-black">BONUS</div>
+      <div id="bonusDetail" class="text-2xl font-black mt-0.5">+2pt</div>
+      <div id="bonusNames" class="text-sm font-bold mt-2 leading-snug"></div>
+      <div class="text-[11px] font-bold mt-2 opacity-70">タップで閉じる</div>
+    </div>
   </div>
 </div>
 
@@ -611,6 +678,7 @@ W.exportMatrixCSV=()=>{
       <label class="text-sm mu block mb-1">参加パスワード（任意）</label>
       <input type="text" id="createRoomPass" placeholder="未入力ならパスワードなし" class="inp">
     </div>
+    <p class="text-xs leading-relaxed p-2.5" style="color:var(--yl);border:1px solid #ffe14d55;background:#ffe14d0d">💻 出題者・GMはパソコンでの利用がおすすめです。問題リスト・進行・参加者の状況を1画面で見ながら操作できます。</p>
     <button onclick="createRoom()" class="btn mg sel w-full py-4 text-lg">ルームを作成して開始</button>
   </div>
 </div>
@@ -643,7 +711,7 @@ W.exportMatrixCSV=()=>{
   <main class="flex-1 p-3.5 space-y-4">
     <!-- 出題者向け：招待 -->
     <div id="inviteBar" class="hidden pn flex justify-between items-center gap-3">
-      <div><div class="text-xs mu">参加者に伝える番号</div><div id="inviteRoom" class="hd text-3xl font-black">----</div></div>
+      <div class="flex items-center gap-3 flex-wrap"><span class="text-xs mu">参加者に伝える番号</span><span id="inviteRoom" class="hd text-3xl font-black">----</span></div>
       <button onclick="copyInvite()" class="btn sm">招待リンクをコピー</button>
     </div>
 
@@ -675,6 +743,10 @@ W.exportMatrixCSV=()=>{
             <span id="pAText" class="text-2xl font-black">--</span>
           </div>
           <div id="pCommentBox" class="hidden p-3 text-sm leading-relaxed" style="background:#050813;border:1px solid var(--ln)"><span id="pCText">--</span></div>
+          <div id="pResult" class="hidden p-3" style="background:#1a0820;border:1px solid var(--mg)">
+            <div id="pResultHead" class="text-sm font-black" style="color:var(--yl)"></div>
+            <div id="pResultNames" class="text-sm font-bold mt-1 leading-snug" style="overflow-wrap:anywhere"></div>
+          </div>
         </div>
       </div>
 
@@ -691,51 +763,85 @@ W.exportMatrixCSV=()=>{
     </div>
 
     <!-- 出題者画面 -->
-    <div id="hostView" class="hidden space-y-4">
-      <div class="pn space-y-3.5" style="box-shadow:0 0 24px #25e8ff22">
-        <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
-          <div class="flex items-center gap-2"><span id="readerQNum" class="hd text-2xl font-black">Q1</span><span class="text-xs mu">問読みカード</span></div>
-          <div class="flex gap-1.5"><button onclick="hostPrevQuestion()" class="btn sm">← 前へ</button><button onclick="hostNextQuestionManual()" class="btn sm">次へ →</button></div>
+    <!-- スマホでは縦に「問読み→進行→編集→問題リスト→参加者」、パソコンでは「問題リスト｜問読み・進行｜参加者」の3列 -->
+    <div id="hostView" class="hidden flex flex-col gap-4">
+      <!-- 左: 問題リスト -->
+      <div id="hvList" class="pn flex flex-col gap-2 order-4 lg:order-none">
+        <div class="flex justify-between items-center gap-2">
+          <b class="hd text-sm">問題リスト</b>
+          <label class="btn sm cursor-pointer">CSVを読み込む<input type="file" accept=".csv" onchange="handleCSVUpload(event)" class="hidden"></label>
         </div>
-        <div id="readerQText" class="text-xl font-bold leading-relaxed min-h-[68px]">（問題文をセットしてください）</div>
-        <div class="flex justify-between items-center px-3.5 py-3" style="background:#06283a;border:1px solid var(--cy)">
-          <span class="text-sm font-bold" style="color:var(--cy)">正解</span>
-          <span id="readerAText" class="text-2xl font-black">--</span>
-        </div>
-        <div id="readerCBox" class="hidden px-3.5 py-2.5" style="background:#050813;border:1px solid var(--ln)">
-          <span class="text-xs mu block">解説</span><span id="readerCText" class="text-base">--</span>
-        </div>
-        <p class="text-xs mu">問題文・正解は［設定］→ 問題設定 で入力するか、CSVで一括読込できます。</p>
+        <span class="mu text-xs">列: 問題,正解,解説（先頭に番号列があってもOK）</span>
+        <div id="managerListItems" class="space-y-1.5 overflow-y-auto max-h-72"></div>
       </div>
 
-      <div class="pn mg space-y-3">
-        <div class="flex justify-between items-center text-sm">
-          <span class="mu font-bold">進行</span>
-          <span id="hostSubmissionText" class="num text-base font-bold" style="color:var(--cy)">採点済 0 / 0人 (0%)</span>
-        </div>
-        <div class="bar"><i id="hostProgressBar"></i></div>
-        <button id="btnQuickOpen" onclick="hostActionOpenCurrent()" class="btn sel w-full py-4 text-base">1. この問題を表示（採点開始）</button>
-        <button id="btnQuickCloseNext" onclick="hostActionCloseAndNext()" class="btn mg w-full py-4 text-base" disabled>2. 締め切って次の問題へ</button>
-        <p class="text-xs mu leading-relaxed">1 で参加者の画面に問題と正解が出ます。全員が押したら 2 で締め切ります（ボーナスはここで計算）。</p>
-        <button id="btnVoid" onclick="hostVoidCurrentQuestion()" class="btn ghost sm w-full" disabled>問題を無効化</button>
-      </div>
-
-      <details class="pn text-sm">
-        <summary class="font-bold cursor-pointer" style="color:var(--yl)">テスト用ダミープレイヤー</summary>
-        <div class="pt-3 space-y-2.5">
-          <label class="flex items-center gap-2"><input type="checkbox" id="chkAutoBotSubmit" checked>正解表示時にBotが自動採点</label>
-          <div class="grid grid-cols-3 gap-2">
-            <button class="btn sm" onclick="addMockPlayers(5)">+5名</button>
-            <button class="btn sm" onclick="addMockPlayers(10)">+10名</button>
-            <button class="btn mg sm" onclick="removeMockPlayers()">削除</button>
+      <!-- 中央: 問読みカード + 進行 + 編集 -->
+      <div id="hvMain" class="flex flex-col gap-4 order-1 lg:order-none">
+        <p class="lg:hidden text-xs mu text-center">出題者はパソコンで開くと、問題リスト・進行・参加者の状況を1画面で見られます</p>
+        <div class="pn space-y-3.5" style="box-shadow:0 0 24px #25e8ff22">
+          <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
+            <div class="flex items-center gap-2"><span id="readerQNum" class="hd text-2xl lg:text-3xl font-black">Q1</span><span class="text-xs mu">次に出す問題</span></div>
+            <div class="flex gap-1.5"><button onclick="hostPrevQuestion()" class="btn sm">← 前へ</button><button onclick="hostNextQuestionManual()" class="btn sm">次へ →</button></div>
+          </div>
+          <div id="readerQText" class="text-xl lg:text-3xl font-bold leading-relaxed min-h-[68px]">（問題文をセットしてください）</div>
+          <div class="flex justify-between items-center gap-3 px-3.5 py-3" style="background:#06283a;border:1px solid var(--cy)">
+            <span class="text-sm font-bold shrink-0" style="color:var(--cy)">正解</span>
+            <span id="readerAText" class="text-2xl lg:text-4xl font-black text-right">--</span>
+          </div>
+          <div id="readerCBox" class="hidden px-3.5 py-2.5" style="background:#050813;border:1px solid var(--ln)">
+            <span class="text-xs mu block">解説</span><span id="readerCText" class="text-base">--</span>
           </div>
         </div>
-      </details>
+
+        <div class="pn mg space-y-3">
+          <div class="flex justify-between items-center text-sm">
+            <span class="mu font-bold">進行</span>
+            <span id="hostSubmissionText" class="num text-base font-bold" style="color:var(--cy)">採点済 0 / 0人 (0%)</span>
+          </div>
+          <div class="bar"><i id="hostProgressBar"></i></div>
+          <div class="grid lg:grid-cols-2 gap-3">
+            <button id="btnQuickOpen" onclick="hostActionOpenCurrent()" class="btn sel w-full py-4 text-base">1. この問題を表示（採点開始）</button>
+            <button id="btnQuickCloseNext" onclick="hostActionCloseAndNext()" class="btn mg w-full py-4 text-base" disabled>2. 締め切って次の問題へ</button>
+          </div>
+          <div class="flex justify-between items-center gap-3">
+            <p class="text-xs mu leading-relaxed">1 で参加者の画面に問題と正解が出ます。全員が押したら 2 で締め切ります（ボーナスはここで計算）。</p>
+            <button id="btnVoid" onclick="hostVoidCurrentQuestion()" class="btn ghost sm shrink-0" disabled>問題を無効化</button>
+          </div>
+        </div>
+
+        <details id="editBox" class="pn">
+          <summary class="font-bold cursor-pointer text-sm" style="color:var(--cy)">問題を手入力・修正する</summary>
+          <div class="pt-3 space-y-2 text-sm">
+            <div class="flex items-center gap-2"><span class="mu">Q</span><input type="number" id="hostQNum" value="1" min="1" onchange="loadQ(this.value)" class="inp !w-20 text-center !py-1 num font-bold"></div>
+            <textarea id="hostQText" rows="2" placeholder="問題文" oninput="refreshReader()" class="inp"></textarea>
+            <div class="grid grid-cols-2 gap-1.5"><input id="hostAText" placeholder="正解" oninput="refreshReader()" class="inp"><input id="hostCText" placeholder="解説（任意）" oninput="refreshReader()" class="inp"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- 右: 参加者の状況 -->
+      <div id="hvSide" class="pn !p-0 flex flex-col order-5 lg:order-none">
+        <div class="px-4 py-3 border-b border-[#1e3066] flex justify-between items-center gap-2">
+          <b class="hd text-sm">参加者の状況</b><span id="hostTally" class="text-xs font-bold" style="color:var(--yl)"></span>
+        </div>
+        <div id="hostRankList" class="max-h-96 overflow-y-auto"></div>
+        <details class="px-4 py-3 text-sm border-t border-[#1e3066] shrink-0">
+          <summary class="font-bold cursor-pointer" style="color:var(--yl)">テスト用ダミープレイヤー</summary>
+          <div class="pt-3 space-y-2.5">
+            <label class="flex items-center gap-2"><input type="checkbox" id="chkAutoBotSubmit" checked>正解表示時にBotが自動採点</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button class="btn sm" onclick="addMockPlayers(5)">+5名</button>
+              <button class="btn sm" onclick="addMockPlayers(10)">+10名</button>
+              <button class="btn mg sm" onclick="removeMockPlayers()">削除</button>
+            </div>
+          </div>
+        </details>
+      </div>
     </div>
 
     <!-- 持ち寄りボード -->
     <div id="mochiView" class="hidden space-y-4">
-      <div class="pn">
+      <div id="mHead" class="pn">
         <div id="mSub" class="num text-base font-bold" style="color:var(--cy)">SET 1</div>
         <div id="mBanner" class="hidden text-lg font-bold mt-1" style="color:var(--yl)"></div>
       </div>
@@ -794,7 +900,7 @@ W.exportMatrixCSV=()=>{
 <div id="settingsModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3" style="background:#000c;backdrop-filter:blur(4px)">
   <div class="pn w-full max-w-sm flex flex-col max-h-[85vh] !p-0">
     <div class="p-3.5 flex justify-between items-center border-b border-[#1e3066]"><b class="hd text-sm">HOST SETTINGS</b><button onclick="closeSettingsModal()" class="text-2xl mu px-2">&times;</button></div>
-    <div class="flex border-b border-[#1e3066]"><button id="tab-s-points" onclick="switchSettingsTab('points')" class="tab on flex-1 py-2.5">得点設定</button><button id="tab-s-questions" onclick="switchSettingsTab('questions')" class="tab flex-1 py-2.5">問題設定</button><button id="tab-s-roster" onclick="switchSettingsTab('roster')" class="tab flex-1 py-2.5 hidden">名簿</button></div>
+    <div class="flex border-b border-[#1e3066]"><button id="tab-s-points" onclick="switchSettingsTab('points')" class="tab on flex-1 py-2.5">得点設定</button><button id="tab-s-questions" onclick="switchSettingsTab('questions')" class="tab flex-1 py-2.5">企画・リセット</button><button id="tab-s-roster" onclick="switchSettingsTab('roster')" class="tab flex-1 py-2.5 hidden">名簿</button></div>
     <div class="p-4 overflow-y-auto flex-1 text-sm">
       <div id="settingsTab-points"><div id="stepWrap" class="space-y-3.5"></div></div>
       <div id="settingsTab-roster" class="hidden space-y-3">
@@ -811,14 +917,8 @@ W.exportMatrixCSV=()=>{
       </div>
       <div id="settingsTab-questions" class="hidden space-y-3.5">
         <div class="space-y-1.5"><b>企画名・ラウンド名</b><div class="flex gap-1.5"><input id="settingsEventTitle" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
-        <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]"><b>CSV問題読込</b><span class="mu text-xs block">列: 問題,正解,解説（先頭に番号列があってもOK）</span><input type="file" accept=".csv" onchange="handleCSVUpload(event)" class="block w-full mu"></div>
-        <div class="space-y-2 pt-2.5 border-t border-[#1e3066]">
-          <div class="flex justify-between items-center"><b>次に出す問題</b><span class="mu">Q <input type="number" id="hostQNum" value="1" min="1" onchange="loadQ(this.value)" class="inp !w-16 text-center !py-1 inline-block num font-bold"></span></div>
-          <textarea id="hostQText" rows="2" placeholder="問題文" oninput="refreshReader()" class="inp"></textarea>
-          <div class="grid grid-cols-2 gap-1.5"><input id="hostAText" placeholder="正解" oninput="refreshReader()" class="inp"><input id="hostCText" placeholder="解説" oninput="refreshReader()" class="inp"></div>
-        </div>
+        <p class="mu text-xs leading-relaxed">問題の読み込み・手入力は、出題画面の「問題リスト」「問題を手入力・修正する」から行えます。</p>
         <div class="pt-2.5 border-t border-[#1e3066]"><button onclick="hostResetScores()" class="btn mg sm w-full">全員の得点をリセット</button></div>
-        <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]"><b>全問リスト</b><div id="managerListItems" class="max-h-40 overflow-y-auto space-y-1.5"></div></div>
       </div>
     </div>
     <div class="p-3 border-t border-[#1e3066]"><button onclick="closeSettingsModal()" class="btn w-full text-base">閉じる</button></div>
