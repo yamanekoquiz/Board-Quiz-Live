@@ -46,12 +46,21 @@ body.mp #mBtns .act.big b.num{font-size:26px}
 body.mp #mBtns .btn.ghost{padding-top:7px;padding-bottom:7px}
 .mv{font-size:12px;font-weight:800;min-width:30px;text-align:left;white-space:nowrap}
 /* 持ち寄りのルール表示 */
-.rule{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:#ffffff0d;border:1px dashed #ffffff40;font-size:12.5px;font-weight:700;line-height:1.45}
+.rule{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:#ffffff0d;border:1px solid #ffffff40;font-size:12.5px;font-weight:700;line-height:1.45}
 .rule b{flex-shrink:0;font-size:11px;padding:1px 7px;border-radius:5px;background:var(--rd);color:#fff;letter-spacing:.08em}
 body.host .rule{background:#141418;border-color:#34343d}
 body.mp #mRule{flex-shrink:0}
-body:not(.host) main:has(>#mochiView:not(.hidden)){padding-top:8px}
-body.mp main{padding-top:8px!important}
+body:not(.host) main:has(>#mochiView:not(.hidden)){padding-top:10px}
+body.mp main{padding-top:10px!important}
+#mochiView{margin-top:0!important} /* 赤線→RULE と RULE→SET を同じ10pxに */
+body:not(.host):not(.mp) #mochiView>:not(.hidden)~*{margin-top:10px!important}
+body:not(.host):has(#mochiView:not(.hidden)) #appHeader{padding-bottom:6px}
+/* SET n / m の n を大きく */
+.setN{font-size:1.45em;line-height:1;margin:0 1px}
+/* ランキングの見出しはスクロールしても上に固定 */
+.rkh{position:sticky;top:0;z-index:6;background:#0a2a80;border-radius:16px 16px 0 0}
+body.host .rkh{background:#141418;border-radius:10px 10px 0 0}
+body:not(.host) #mTotal .rkh{top:-10px}
 /* 数字入力：ブラウザ標準の上下矢印は消して、自前のステッパーに置き換える */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -636,7 +645,7 @@ const RKC=r=>r===1?'var(--yl)':r===2?'#cfe0ff':r===3?'#ff9a4d':'var(--mu)';
 function drawMochi(){
   const L=mList(),n=nSets(),set=mS.currentSet||1,st=mS.status||'standby',pr=byO(set),done=st==='done';
   const isPres=p=>!done&&p.order===set,mine=p=>p.order===myOrder&&!isHost;
-  $('mSub').textContent=done?'全セット終了':`SET ${set} / ${n}`;
+  $('mSub').innerHTML=done?'全セット終了':`SET <span class="setN">${set}</span> / ${n}`;
   $('mBanner').classList.toggle('hidden',done);
   $('mBanner').textContent=pr?`出題者: ${pr.name}`:`この番号は名簿にいません（欠番）`;
   /* 左端は #番号 ではなく順位（通常ボードと同じ表示） */
@@ -644,8 +653,9 @@ function drawMochi(){
   const row=(p,left,right)=>`<div class="rk ${mine(p)?'me':''}"><div class="flex items-center gap-2.5 min-w-0">${left}<span class="text-base font-bold truncate">${esc(p.name)}</span>${mine(p)?'<span class="tag" style="color:var(--cy)">YOU</span>':''}</div>${right}</div>`;
   const others=L.filter(p=>!isPres(p)),rSet=rankMap(others,sc);
   /* 出題者は上の「出題者: 〇〇」で分かるので一覧には出さない */
-  $('mSetList').innerHTML='<div class="pn !p-1">'+[...others].sort((a,b)=>sc(b)-sc(a)||(b.currentPlus||0)-(a.currentPlus||0))
-    .map(p=>row(p,rkCell(rSet[p.id]),`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+'</div>';
+  /* GMだけ左側に「SET n RANKING」の見出し（参加者の今セットは従来どおり） */
+  $('mSetList').innerHTML=(isHost?`<div class="pn !p-0"><div class="rkh px-4 py-3 border-b border-[#1e3066]"><b class="hd text-base">${done?'SET':'SET '+set} RANKING</b></div><div class="p-1">`:'<div class="pn !p-1">')+[...others].sort((a,b)=>sc(b)-sc(a)||(b.currentPlus||0)-(a.currentPlus||0))
+    .map(p=>row(p,rkCell(rSet[p.id]),`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+(isHost?'</div></div>':'</div>');
   /* 累計：前のセット（直近で確定したセットの1つ前）からの順位変動 */
   const tot=p=>p.score||0,rNow=rankMap(L,tot),last=done?n:set-1;
   const rPrev=last>=2?rankMap(L,p=>tot(p)-(+((mM[p.id]||{})['set_'+last])||0)):null;
@@ -1050,7 +1060,7 @@ W.exportMatrixCSV=()=>{
         </div>
       </div>
       <div id="mTotal" class="hidden pn !p-0">
-        <div class="px-4 py-2.5 border-b border-[#1e3066] flex justify-between items-center gap-2">
+        <div class="rkh px-4 py-2.5 border-b border-[#1e3066] flex justify-between items-center gap-2">
           <b class="hd text-base">TOTAL RANKING</b>
           <button class="btn sm whitespace-nowrap" onclick="openScore()">得点表を見る →</button>
         </div>
