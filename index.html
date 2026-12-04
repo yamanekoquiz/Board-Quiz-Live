@@ -7,6 +7,22 @@
 <!-- ファビコン：ネイビーの角丸に白い「Q」、しっぽは赤 -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3CclipPath id='c'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3Crect width='64' height='64' rx='14' fill='%23001e62'/%3E%3Cpath d='M0 50 L64 22 V64 H0Z' fill='%23c63527' opacity='.22' clip-path='url(%23c)'/%3E%3Ccircle cx='29' cy='29' r='15' fill='none' stroke='%23fff' stroke-width='7.5'/%3E%3Cpath d='M36 36 L50 50' stroke='%23c63527' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#001e62">
+<!-- 古い画面が残らないように（LINEなどアプリ内ブラウザ対策） -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<!-- LINEなどでリンクを貼ったときのプレビュー（画像は index.html と同じ場所に icon.png を置く） -->
+<meta name="description" content="もっとLIVEな、ボードクイズを楽しもう">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Board Quiz Live">
+<meta property="og:title" content="Board Quiz Live">
+<meta property="og:description" content="もっとLIVEな、ボードクイズを楽しもう">
+<meta property="og:url" content="https://yamanekoquiz.github.io/Board-Quiz-Live/">
+<meta property="og:image" content="https://yamanekoquiz.github.io/Board-Quiz-Live/icon.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
+<link rel="apple-touch-icon" href="icon.png">
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
 <style>
@@ -254,9 +270,12 @@ W.addEventListener('DOMContentLoaded',()=>{
   $('btnScoreBox').innerHTML=['fast','stand','norm'].map(t=>['win','lose'].map(r=>{const k=t+'_'+r;
     return `<button id="b_${k}" onclick="submitAction('${k}')" class="btn act ${r}"><span>${LBL[k]}</span><b id="bd_${k}" class="num"></b></button>`}).join('')).join('');
   if(LS.quiz_host_last)$('resumeBtn').classList.remove('hidden');
+  /* 招待リンク（?room=）で来たとき、端末に残っている「前に入ったルーム」より招待先を優先する。
+     LINEのブラウザは前回の記録が残りやすく、別のルームの古い画面が出てしまっていた */
+  const u=(new URLSearchParams(location.search).get('room')||'').replace(/\D/g,'').slice(0,4);
+  if(u&&u!==roomId){['quiz_room_id','quiz_is_host','quiz_order','quiz_mode'].forEach(k=>LS.removeItem(k));roomId=null;isHost=false;myOrder=0}
   if(roomId&&(isHost||(mode==='mochi'?myOrder:pid)))return enter();
-  const u=new URLSearchParams(location.search).get('room');
-  if(u){W.authScreen('authJoin');$('joinRoomId').value=u.replace(/\D/g,'').slice(0,4);W.lookupRoom()}
+  if(u){W.authScreen('authJoin');$('joinRoomId').value=u;W.lookupRoom()}
 });
 
 /* ---------- ルーム作成 ---------- */
@@ -344,7 +363,7 @@ W.leaveRoom=async()=>{
 };
 W.copyInvite=async()=>{
   /* URLは前後に何も付けず単独の行に置く（日本語が直後に続くと、アプリによってはリンクとして認識されない） */
-  const url=new URL(location.pathname.replace(/index\.html$/,''),location.origin);url.searchParams.set('room',roomId);const u=url.href;
+  const url=new URL(location.pathname.replace(/index\.html$/,''),location.origin);url.searchParams.set('room',roomId);url.searchParams.set('openExternalBrowser','1'); /* LINEで開くとき、LINE内ではなくいつものブラウザで開く */const u=url.href;
   const msg='もっとLIVEな、ボードクイズを楽しもう\n'+u+'\n';
   /* LINEは書式付き（HTML）で貼ると改行が消えて「楽しもうhttps://…」とつながり、リンクにならないことがあるので、普通の文字だけをコピーする */
   try{await navigator.clipboard.writeText(msg);toast('招待リンクをコピーしました')}
@@ -394,6 +413,7 @@ W.setTab=t=>{
 
 /* ---------- Firebase 購読 ---------- */
 function bind(){
+  get(ref(db,R()+'/gameState')).then(s=>{if(!s.exists()){['quiz_room_id','quiz_is_host','quiz_order'].forEach(k=>LS.removeItem(k));alert('このルームは見つかりませんでした（削除されたか、番号が変わった可能性があります）');location.href=location.pathname}}).catch(()=>{});
   if(mode==='mochi')onValue(ref(db,`${R()}/rule`),s=>{const r=s.val()??M_RULE;$('mRuleText').innerHTML=r.trim().split(/\s+/).map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join('　');$('mRule').classList.toggle('hidden',!r.trim());$('mRuleInp').value=r});
   onValue(ref(db,`${R()}/title`),s=>{const t=s.val()||'ボードクイズ企画';$('displayEventTitle').textContent=t;$('settingsEventTitle').value=t;$('mTitle').value=t});
   if(mode==='mochi')return bindMochi();
