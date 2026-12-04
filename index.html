@@ -343,9 +343,17 @@ W.leaveRoom=async()=>{
   ['quiz_room_id','quiz_is_host','quiz_order'].forEach(k=>LS.removeItem(k));location.href=location.pathname;
 };
 W.copyInvite=async()=>{
-  const u=location.origin+location.pathname+'?room='+roomId;
-  try{await navigator.clipboard.writeText(u);toast('招待リンクをコピーしました')}
-  catch(e){prompt('このリンクを参加者に送ってください',u)}
+  /* URLは前後に何も付けず単独の行に置く（日本語が直後に続くと、アプリによってはリンクとして認識されない） */
+  const url=new URL(location.pathname.replace(/index\.html$/,''),location.origin);url.searchParams.set('room',roomId);const u=url.href;
+  const msg='もっとLIVEな、ボードクイズを楽しもう\n'+u+'\n';
+  /* LINEは書式付き（HTML）で貼ると改行が消えて「楽しもうhttps://…」とつながり、リンクにならないことがあるので、普通の文字だけをコピーする */
+  try{await navigator.clipboard.writeText(msg);toast('招待リンクをコピーしました')}
+  catch(e){
+    /* 古いブラウザ向け：見えない入力欄を使ってコピー */
+    const ta=document.createElement('textarea');ta.value=msg;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e2){}ta.remove();
+    if(ok)toast('招待リンクをコピーしました');else prompt('このリンクを参加者に送ってください',u);
+  }
 };
 let toastT=0;
 function toast(msg){let e=$('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';document.body.appendChild(e)}
@@ -1069,7 +1077,6 @@ W.exportMatrixCSV=()=>{
       </div>
     </div>
   </main>
-  <p class="credit text-center pb-2 shrink-0">produced by <b>yamaneko</b></p>
 
   <div id="stickyMyBar" class="hidden px-4 py-3 flex justify-between items-center z-50" style="background:#001e62f7;border-top:3px solid var(--rd)">
     <div class="flex items-center gap-3"><span id="stickyMyRank" class="num text-xl font-black" style="color:var(--yl)">--位</span><span class="text-sm font-bold">あなた</span></div>
