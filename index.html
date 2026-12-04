@@ -50,6 +50,8 @@ body.mp #mBtns .btn.ghost{padding-top:7px;padding-bottom:7px}
 .rule b{flex-shrink:0;font-size:11px;padding:1px 7px;border-radius:5px;background:var(--rd);color:#fff;letter-spacing:.08em}
 body.host .rule{background:#141418;border-color:#34343d}
 body.mp #mRule{flex-shrink:0}
+body:not(.host) main:has(>#mochiView:not(.hidden)){padding-top:8px}
+body.mp main{padding-top:8px!important}
 /* 数字入力：ブラウザ標準の上下矢印は消して、自前のステッパーに置き換える */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -210,6 +212,9 @@ const db=getDatabase(initializeApp({
   storageBucket:"ymnk-summer.firebasestorage.app",messagingSenderId:"459197894294",appId:"1:459197894294:web:6ecd892c5359680425fcb7",measurementId:"G-ZWHMCXMQ6H"}));
 
 const W=window,$=id=>document.getElementById(id),LS=localStorage;
+/* 名前・企画名は「全角12文字」まで（半角は0.5文字として数える） */
+const clip12=s=>{let w=0,o='';for(const ch of String(s??'')){w+=/[\x20-\x7e｡-ﾟ]/.test(ch)?.5:1;if(w>12)break;o+=ch}return o};
+W.clip12in=e=>{const v=clip12(e.value);if(v!==e.value)e.value=v};
 const HANDLE=()=>{try{return localStorage.quiz_handle||''}catch(e){return ''}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v>0?'+'+v:v===0?'±0':''+v;
@@ -253,7 +258,7 @@ W.createRoom=async()=>{
     do{id=String(1000+Math.floor(Math.random()*9000));ex=false;
       try{ex=(await get(ref(db,`rooms/${id}`))).exists()||(await get(ref(db,`motiyori_rooms/${id}`))).exists()}catch(e){console.warn(e)}}while(ex);
     let pass=$('createRoomPass').value.trim();try{pass=await hash(pass)}catch(e){}
-    const mo=newMode==='mochi',title=$('createEventTitle').value.trim()||(mo?'持ち寄りボード':'ボードクイズ企画');
+    const mo=newMode==='mochi',title=clip12($('createEventTitle').value.trim())||(mo?'持ち寄りボード':'ボードクイズ企画');
     if(mo){
       const n=Math.min(99,Math.max(2,+$('createSize').value||34)),pl={};
       for(let i=1;i<=n;i++)pl['p_'+i]={name:'No.'+i,order:i,totalPlus:0,totalMinus:0,score:0,currentPlus:0,currentMinus:0};
@@ -296,7 +301,7 @@ W.pickOrder=()=>{
   const n=$('joinPlayerName');if(!named&&!n.value)n.value=HANDLE();
 };
 W.joinRoom=async()=>{
-  if(!jr)return;const {id,md,v}=jr;let name=$('joinPlayerName').value.trim();
+  if(!jr)return;const {id,md,v}=jr;let name=clip12($('joinPlayerName').value.trim());
   if(v.pass&&v.pass!==await hash($('joinRoomPass').value.trim()))return alert('パスワードが違います');
   if(md==='mochi'){
     const o=+$('joinOrderSel').value;if(!o)return alert('自分の番号（出題順）を選んでください');
@@ -536,7 +541,7 @@ W.hostResetScores=async()=>{
 };
 const M_RULE='早押し+3/-2　起立+2/-1　通常+1/±0　少数・単独ボーナス有（+1・+2）';
 W.saveRule=async()=>{await set(ref(db,`${R()}/rule`),$('mRuleInp').value.trim());toast('ルールを更新しました')};
-W.saveEventTitle=async()=>{await set(ref(db,`${R()}/title`),(mode==='mochi'?$('mTitle'):$('settingsEventTitle')).value.trim()||'ボードクイズ企画');alert('企画名を更新しました')};
+W.saveEventTitle=async()=>{await set(ref(db,`${R()}/title`),clip12((mode==='mochi'?$('mTitle'):$('settingsEventTitle')).value.trim())||'ボードクイズ企画');alert('企画名を更新しました')};
 
 /* ---------- 得点設定 ---------- */
 function drawSteppers(){
@@ -638,9 +643,9 @@ function drawMochi(){
   const rkCell=r=>`<span class="num text-lg w-10 text-center font-black shrink-0" style="color:${RKC(r.rank)}">${one((r.tie?'T':'')+r.rank)}</span>`;
   const row=(p,left,right)=>`<div class="rk ${mine(p)?'me':''}"><div class="flex items-center gap-2.5 min-w-0">${left}<span class="text-base font-bold truncate">${esc(p.name)}</span>${mine(p)?'<span class="tag" style="color:var(--cy)">YOU</span>':''}</div>${right}</div>`;
   const others=L.filter(p=>!isPres(p)),rSet=rankMap(others,sc);
-  $('mSetList').innerHTML='<div class="pn !p-1">'+[...L].sort((a,b)=>isPres(b)-isPres(a)||sc(b)-sc(a)||(b.currentPlus||0)-(a.currentPlus||0))
-    .map(p=>isPres(p)?row(p,'<span class="w-10 grid place-items-center shrink-0"><i class="mark w-7 h-7" title="出題者"></i></span>','<span class="tag" style="color:var(--yl)">出題中</span>')
-      :row(p,rkCell(rSet[p.id]),`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+'</div>';
+  /* 出題者は上の「出題者: 〇〇」で分かるので一覧には出さない */
+  $('mSetList').innerHTML='<div class="pn !p-1">'+[...others].sort((a,b)=>sc(b)-sc(a)||(b.currentPlus||0)-(a.currentPlus||0))
+    .map(p=>row(p,rkCell(rSet[p.id]),`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+'</div>';
   /* 累計：前のセット（直近で確定したセットの1つ前）からの順位変動 */
   const tot=p=>p.score||0,rNow=rankMap(L,tot),last=done?n:set-1;
   const rPrev=last>=2?rankMap(L,p=>tot(p)-(+((mM[p.id]||{})['set_'+last])||0)):null;
@@ -651,9 +656,9 @@ function drawMochi(){
     .map(p=>row(p,rkCell(rNow[p.id]),`<div class="flex items-center gap-2.5 shrink-0"><b class="num text-2xl font-black" style="color:${col(tot(p))}">${one(tot(p))}<small class="mu text-sm font-normal"> pt</small></b>${mv(p)}</div>`)).join('');
   const me=mP['p_'+myOrder],pres=me&&isPres(me);
   $('mPanel').classList.toggle('hidden',isHost||!me);mpFit();$('mPres').classList.toggle('hidden',!pres);$('mNorm').classList.toggle('hidden',!!pres);
-  if(me){$('mName').textContent=me.name;$('mTot').textContent=`通算 ${me.score||0} pt`;$('mPlus').textContent=me.currentPlus||0;$('mMinus').textContent=me.currentMinus||0;$('mNet').textContent=sgn(sc(me))+' pt'}
+  if(me){$('mTot').textContent=`${me.score||0} pt`;$('mPlus').textContent=me.currentPlus||0;$('mMinus').textContent=me.currentMinus||0;$('mNet').textContent=sgn(sc(me))+' pt'}
   $('mBtns').classList.toggle('off',st!=='in_set');
-  $('mLock').textContent=st==='standby'?'GMの開始合図をお待ちください':st==='confirm'?'出題終了：今セットの得点を確認してください':done?'全セット終了':'正解・誤答のたびにボタンを押してください';
+  $('mLock').textContent=st==='standby'?'GMの開始合図をお待ちください':st==='confirm'?'出題終了：今セットの得点を確認してください':done?'全セット終了':'';$('mLock').classList.toggle('hidden',!$('mLock').textContent);
   if(isHost){$('mGm').classList.remove('hidden');
     $('mGmBtns').innerHTML=st==='standby'?`<button class="btn sel sm" onclick="mSt('in_set')">第${set}セット開始</button>`
       :st==='in_set'?`<button class="btn mg sm" onclick="mSt('confirm')">出題終了（点数確認）</button>`
@@ -734,6 +739,7 @@ W.saveRoster=async()=>{
     const p=ln.split(',').map(x=>x.trim());let o=i+1,name=p[0];
     if(p.length>=2&&/^\d+$/.test(p[0])){o=+p[0];name=p.slice(1).join(',')}
     if(!name)return alert(`${i+1}行目の名前が空です`);
+    if(clip12(name)!==name)return alert(`${i+1}行目の名前「${name}」が長すぎます（全角12文字まで）`);
     if(o<1||o>99)return alert(`${i+1}行目の番号は 1〜99 にしてください`);
     ent.push({o,name});
   }
@@ -837,7 +843,7 @@ W.exportMatrixCSV=()=>{
       </div>
       <div>
         <label id="jNameLbl" class="text-sm mu block mb-1">名前 / 席番号</label>
-        <input type="text" id="joinPlayerName" placeholder="表示名を入力" autocomplete="nickname" onkeydown="if(event.key==='Enter')joinRoom()" class="inp">
+        <input type="text" id="joinPlayerName" oninput="clip12in(this)" placeholder="表示名を入力" autocomplete="nickname" onkeydown="if(event.key==='Enter')joinRoom()" class="inp">
       </div>
       <div id="jPassBox" class="hidden">
         <label class="text-sm mu block mb-1">パスワード</label>
@@ -863,7 +869,7 @@ W.exportMatrixCSV=()=>{
     </div>
     <div>
       <label class="text-sm mu block mb-1">企画名</label>
-      <input type="text" id="createEventTitle" placeholder="例: 合宿2R ボードクイズ" class="inp">
+      <input type="text" id="createEventTitle" oninput="clip12in(this)" placeholder="例: 合宿2R ボードクイズ" class="inp">
     </div>
     <div id="createSizeBox" class="hidden">
       <label class="text-sm mu block mb-1">参加人数（＝セット数・あとで名簿から変更可）</label>
@@ -1028,14 +1034,13 @@ W.exportMatrixCSV=()=>{
             <p class="text-sm mu mt-1.5">問題を読み上げてください。今セットの得点計算からは除外されます。</p>
           </div>
           <div id="mNorm" class="space-y-3">
-            <div class="flex justify-between items-center"><b id="mName" class="text-base">--</b><span id="mTot" class="num text-base mu font-bold">通算 0 pt</span></div>
             <div id="mLock" class="text-center text-sm font-bold" style="color:var(--yl)"></div>
             <div class="flex items-center justify-center gap-7 py-1">
               <div class="text-center"><b id="mPlus" class="num text-6xl font-black" style="color:var(--cy)">0</b><span class="block text-sm mu mt-1">正解</span></div>
               <span class="mu text-4xl font-bold">−</span>
               <div class="text-center"><b id="mMinus" class="num text-6xl font-black" style="color:var(--mg)">0</b><span class="block text-sm mu mt-1">誤答</span></div>
             </div>
-            <div class="text-center text-sm"><span class="mu">今セット得点</span> <b id="mNet" class="num text-2xl font-black ml-1.5">0 pt</b></div>
+            <div class="flex items-baseline justify-center gap-2 text-sm"><span class="mu">今セット得点</span><b id="mNet" class="num text-2xl font-black">0 pt</b><span class="mu ml-3">通算</span><b id="mTot" class="num text-lg font-bold">0 pt</b></div>
             <div id="mBtns" class="grid grid-cols-2 gap-3">
               <button class="btn act win big" onclick="mAdd('plus')"><span>正解</span><b class="num">+1</b></button>
               <button class="btn act lose big" onclick="mAdd('minus')"><span>誤答</span><b class="num">−1</b></button>
@@ -1128,7 +1133,7 @@ W.exportMatrixCSV=()=>{
     <div class="p-4 overflow-y-auto flex-1 text-sm">
       <div id="settingsTab-points"><div id="stepWrap" class="space-y-3.5"></div></div>
       <div id="settingsTab-roster" class="hidden space-y-3">
-        <div class="space-y-1.5"><b>企画名</b><div class="flex gap-1.5"><input id="mTitle" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
+        <div class="space-y-1.5"><b>企画名</b><div class="flex gap-1.5"><input id="mTitle" oninput="clip12in(this)" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
         <div class="space-y-1.5"><b>ルール表示</b><p class="text-xs mu">全員の画面の上に表示されます（空欄にすると非表示）</p><div class="flex gap-1.5"><input id="mRuleInp" class="inp" placeholder="例: 早押し+3/-2 …"><button onclick="saveRule()" class="btn sm shrink-0">変更</button></div></div>
         <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]">
           <b>名簿（出題順）</b><span class="mu text-xs block leading-relaxed">1行に1人、「1,佐藤」または「佐藤」の形で入力します。番号は 1 から順に、飛ばさずに付けてください。番号 N の人が第 N セットの出題者になります。</span>
@@ -1141,7 +1146,7 @@ W.exportMatrixCSV=()=>{
         </div>
       </div>
       <div id="settingsTab-questions" class="hidden space-y-3.5">
-        <div class="space-y-1.5"><b>企画名・ラウンド名</b><div class="flex gap-1.5"><input id="settingsEventTitle" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
+        <div class="space-y-1.5"><b>企画名・ラウンド名</b><div class="flex gap-1.5"><input id="settingsEventTitle" oninput="clip12in(this)" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
         <p class="mu text-xs leading-relaxed">問題の読み込み・手入力は、出題画面の「問題リスト」「問題を手入力・修正する」から行えます。</p>
         <div class="pt-2.5 border-t border-[#1e3066]"><button onclick="hostResetScores()" class="btn mg sm w-full">全員の得点をリセット</button></div>
       </div>
