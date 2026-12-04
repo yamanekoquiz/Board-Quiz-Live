@@ -44,7 +44,12 @@ body.mp #mBtns{gap:8px}
 body.mp #mBtns .act.big{flex-direction:row;justify-content:space-between;padding:12px 16px;font-size:17px}
 body.mp #mBtns .act.big b.num{font-size:26px}
 body.mp #mBtns .btn.ghost{padding-top:7px;padding-bottom:7px}
-.mv{font-size:12px;font-weight:800;min-width:30px;text-align:right;white-space:nowrap}
+.mv{font-size:12px;font-weight:800;min-width:30px;text-align:left;white-space:nowrap}
+/* 持ち寄りのルール表示 */
+.rule{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:10px;background:#ffffff0d;border:1px dashed #ffffff40;font-size:12.5px;font-weight:700;line-height:1.45}
+.rule b{flex-shrink:0;font-size:11px;padding:1px 7px;border-radius:5px;background:var(--rd);color:#fff;letter-spacing:.08em}
+body.host .rule{background:#141418;border-color:#34343d}
+body.mp #mRule{flex-shrink:0}
 /* 数字入力：ブラウザ標準の上下矢印は消して、自前のステッパーに置き換える */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -158,8 +163,9 @@ body.pv .credit{padding-bottom:4px}
   body.host #managerListItems{flex:1 1 0;min-height:0;max-height:none}
   body.host #hvSide{overflow:hidden!important}
   body.host #hostRankList{flex:1 1 0;min-height:0;overflow-y:auto;max-height:none}
-  body.host #mochiView:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head gm" "play total";gap:16px;flex:1 1 0;min-height:0}
+  body.host #mochiView:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"rule rule" "head gm" "play total";gap:16px;flex:1 1 0;min-height:0}
   body.host #mochiView>*{margin:0!important;min-height:0}
+  body.host #mRule{grid-area:rule}
   body.host #mHead{grid-area:head}
   body.host #mGm{grid-area:gm}
   body.host #mPlay{grid-area:play;display:block!important;overflow-y:auto}
@@ -366,6 +372,7 @@ W.setTab=t=>{
 
 /* ---------- Firebase 購読 ---------- */
 function bind(){
+  if(mode==='mochi')onValue(ref(db,`${R()}/rule`),s=>{const r=s.val()??M_RULE;$('mRuleText').innerHTML=r.trim().split(/\s+/).map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join('　');$('mRule').classList.toggle('hidden',!r.trim());$('mRuleInp').value=r});
   onValue(ref(db,`${R()}/title`),s=>{const t=s.val()||'ボードクイズ企画';$('displayEventTitle').textContent=t;$('settingsEventTitle').value=t;$('mTitle').value=t});
   if(mode==='mochi')return bindMochi();
   onValue(ref(db,`${R()}/gameState`),s=>{
@@ -527,6 +534,8 @@ W.hostResetScores=async()=>{
   Object.keys(players).forEach(id=>{u[`${R()}/players/${id}/score`]=0;u[`${R()}/players/${id}/history`]=null});
   await update(ref(db),u);
 };
+const M_RULE='早押し+3/-2　起立+2/-1　通常+1/±0　少数・単独ボーナス有（+1・+2）';
+W.saveRule=async()=>{await set(ref(db,`${R()}/rule`),$('mRuleInp').value.trim());toast('ルールを更新しました')};
 W.saveEventTitle=async()=>{await set(ref(db,`${R()}/title`),(mode==='mochi'?$('mTitle'):$('settingsEventTitle')).value.trim()||'ボードクイズ企画');alert('企画名を更新しました')};
 
 /* ---------- 得点設定 ---------- */
@@ -639,7 +648,7 @@ function drawMochi(){
   const mv=p=>{if(!rPrev)return '';const d=rPrev[p.id].rank-rNow[p.id].rank;
     return d>0?`<span class="mv" style="color:#4ee59a">▲${d}</span>`:d<0?`<span class="mv" style="color:var(--mg)">▼${-d}</span>`:'<span class="mv mu">―</span>'};
   $('mTotList').innerHTML=[...L].sort((a,b)=>tot(b)-tot(a)||(b.totalPlus||0)-(a.totalPlus||0))
-    .map(p=>row(p,rkCell(rNow[p.id]),`<div class="flex items-center gap-3 shrink-0">${mv(p)}<b class="num text-2xl font-black" style="color:${col(tot(p))}">${one(tot(p))}<small class="mu text-sm font-normal"> pt</small></b></div>`)).join('');
+    .map(p=>row(p,rkCell(rNow[p.id]),`<div class="flex items-center gap-2.5 shrink-0"><b class="num text-2xl font-black" style="color:${col(tot(p))}">${one(tot(p))}<small class="mu text-sm font-normal"> pt</small></b>${mv(p)}</div>`)).join('');
   const me=mP['p_'+myOrder],pres=me&&isPres(me);
   $('mPanel').classList.toggle('hidden',isHost||!me);mpFit();$('mPres').classList.toggle('hidden',!pres);$('mNorm').classList.toggle('hidden',!!pres);
   if(me){$('mName').textContent=me.name;$('mTot').textContent=`通算 ${me.score||0} pt`;$('mPlus').textContent=me.currentPlus||0;$('mMinus').textContent=me.currentMinus||0;$('mNet').textContent=sgn(sc(me))+' pt'}
@@ -999,6 +1008,7 @@ W.exportMatrixCSV=()=>{
 
     <!-- 持ち寄りボード -->
     <div id="mochiView" class="hidden space-y-4">
+      <div id="mRule" class="rule"><b>RULE</b><span id="mRuleText"></span></div>
       <div id="mHead" class="pn">
         <div id="mSub" class="num text-base font-bold" style="color:var(--cy)">SET 1</div>
         <div id="mBanner" class="hidden text-lg font-bold mt-1" style="color:var(--yl)"></div>
@@ -1039,7 +1049,7 @@ W.exportMatrixCSV=()=>{
           <b class="hd text-base">TOTAL RANKING</b>
           <button class="btn sm whitespace-nowrap" onclick="openScore()">得点表を見る →</button>
         </div>
-        <div id="mTotNote" class="px-4 pt-2 text-[11px] mu hidden">右の ▲▼ は前のセットからの順位変動</div>
+        <div id="mTotNote" class="px-4 pt-2 text-[11px] mu hidden">点数の右の ▲▼ は前のセットからの順位変動</div>
         <div id="mTotList"></div>
       </div>
     </div>
@@ -1119,6 +1129,7 @@ W.exportMatrixCSV=()=>{
       <div id="settingsTab-points"><div id="stepWrap" class="space-y-3.5"></div></div>
       <div id="settingsTab-roster" class="hidden space-y-3">
         <div class="space-y-1.5"><b>企画名</b><div class="flex gap-1.5"><input id="mTitle" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
+        <div class="space-y-1.5"><b>ルール表示</b><p class="text-xs mu">全員の画面の上に表示されます（空欄にすると非表示）</p><div class="flex gap-1.5"><input id="mRuleInp" class="inp" placeholder="例: 早押し+3/-2 …"><button onclick="saveRule()" class="btn sm shrink-0">変更</button></div></div>
         <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]">
           <b>名簿（出題順）</b><span class="mu text-xs block leading-relaxed">1行に1人、「1,佐藤」または「佐藤」の形で入力します。番号は 1 から順に、飛ばさずに付けてください。番号 N の人が第 N セットの出題者になります。</span>
           <textarea id="rosterText" rows="10" class="inp num"></textarea>
