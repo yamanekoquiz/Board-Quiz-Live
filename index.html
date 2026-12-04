@@ -16,7 +16,35 @@
 :root{--bg:#00113d;--nv:#001e62;--rd:#c63527;--ln:#2a4596;--cy:#ffffff;--mg:#ff5f4d;--yl:#ffd84d;--tx:#f3f6ff;--mu:#a9b8e3}
 html{background:var(--bg);overscroll-behavior:none}
 html:has(body.host){background:#0b0b0e}
-body{overflow-x:clip;overscroll-behavior:none}
+html,body{height:100%;overflow:hidden}
+body{overscroll-behavior:none}
+/* 画面全体はスクロールさせない。はみ出す時は中身の領域だけスクロール */
+#authView{height:100vh;height:100dvh;overflow-y:auto;justify-content:safe center;max-width:none!important;padding-inline:max(20px,calc(50% - 172px))!important}
+#mainAppView{height:100vh;height:100dvh}
+#mainAppView>main{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#mainAppView>header,#mainAppView>.credit,#stickyMyBar{flex-shrink:0}
+#mxBar{background:#001e62f7;border-bottom:3px solid var(--rd)}
+/* 持ち寄り・参加者の「今セット」：上の一覧だけスクロールし、下の操作パネルは常に見える */
+body.mp main{display:flex;flex-direction:column;overflow:hidden!important;padding-bottom:8px}
+body.mp #mochiView{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
+body.mp #mochiView>*{margin:0!important}
+body.mp #mHead{padding:9px 14px;flex-shrink:0;display:flex;align-items:baseline;gap:12px;min-width:0}
+body.mp #mBanner{margin:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body.mp #mSub{white-space:nowrap}
+body.mp #mPlay{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
+body.mp #mPlay>*{margin:0!important}
+body.mp #mSetList{flex:1 1 0;min-height:60px;overflow-y:auto;border-radius:16px}
+body.mp #mPanel{position:static;flex-shrink:0;padding:12px 14px}
+body.mp #mNorm{display:flex;flex-direction:column;gap:8px}
+body.mp #mNorm>*{margin:0!important}
+body.mp #mPlus,body.mp #mMinus{font-size:34px;line-height:1}
+body.mp #mNorm .gap-7 span.block{margin-top:2px;font-size:12px}
+body.mp #mNorm .gap-7{padding:0}
+body.mp #mBtns{gap:8px}
+body.mp #mBtns .act.big{flex-direction:row;justify-content:space-between;padding:12px 16px;font-size:17px}
+body.mp #mBtns .act.big b.num{font-size:26px}
+body.mp #mBtns .btn.ghost{padding-top:7px;padding-bottom:7px}
+.mv{font-size:12px;font-weight:800;min-width:30px;text-align:right;white-space:nowrap}
 /* 数字入力：ブラウザ標準の上下矢印は消して、自前のステッパーに置き換える */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -83,8 +111,7 @@ select.inp option{background:#00113d;color:var(--tx)}
 .act.big{padding:24px 10px;font-size:19px}
 .act.big b.num{font-size:32px}
 /* 解答者画面：画面の高さぴったりに収める（はみ出す分は問題文の中だけスクロール） */
-body.pv #mainAppView{height:100vh;height:100dvh;min-height:0;padding-bottom:0}
-body.pv main{display:flex;flex-direction:column;min-height:0;padding-top:10px;padding-bottom:6px}
+body.pv main{display:flex;flex-direction:column;overflow:hidden!important;padding-top:10px;padding-bottom:6px}
 body.pv #playerView{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
 body.pv #playerView>*{margin:0!important;flex-shrink:0}
 body.pv #pCard{flex:1 1 0;min-height:150px}
@@ -131,14 +158,12 @@ body.pv .credit{padding-bottom:4px}
   body.host #managerListItems{flex:1 1 0;min-height:0;max-height:none}
   body.host #hvSide{overflow:hidden!important}
   body.host #hostRankList{flex:1 1 0;min-height:0;overflow-y:auto;max-height:none}
-  body.host #mochiView:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.2fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head gm gm" "play total mx";gap:16px;flex:1 1 0;min-height:0}
+  body.host #mochiView:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head gm" "play total";gap:16px;flex:1 1 0;min-height:0}
   body.host #mochiView>*{margin:0!important;min-height:0}
   body.host #mHead{grid-area:head}
   body.host #mGm{grid-area:gm}
   body.host #mPlay{grid-area:play;display:block!important;overflow-y:auto}
   body.host #mTotal{grid-area:total;display:block!important;overflow-y:auto}
-  body.host #mMatrix{grid-area:mx;display:flex!important;flex-direction:column}
-  body.host #mxBox{max-height:none!important;flex:1 1 0;min-height:0}
 }
 .credit{font-size:11px;letter-spacing:.2em;color:var(--mu);opacity:.75}
 .credit b{color:var(--mg);font-weight:700;letter-spacing:.12em}
@@ -167,6 +192,7 @@ body.host .tag{border-radius:4px}
 body.host .ans{background:var(--nv)!important;border-color:#3657b3!important;border-radius:8px}
 body.host .ansA{color:#ff8f7f}
 body.host #mxBox thead th{background:#141418}
+body.host #mxBar{background:#0b0b0e;border-bottom:1px solid #24242b}
 body.host .ql{background:#101014!important;border-radius:6px}
 </style>
 <script type="module">
@@ -178,6 +204,7 @@ const db=getDatabase(initializeApp({
   storageBucket:"ymnk-summer.firebasestorage.app",messagingSenderId:"459197894294",appId:"1:459197894294:web:6ecd892c5359680425fcb7",measurementId:"G-ZWHMCXMQ6H"}));
 
 const W=window,$=id=>document.getElementById(id),LS=localStorage;
+const HANDLE=()=>{try{return localStorage.quiz_handle||''}catch(e){return ''}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v>0?'+'+v:v===0?'±0':''+v;
 const hash=async s=>{if(!s||!crypto.subtle)return s;return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('')};
@@ -196,7 +223,7 @@ const SHORT={fast_win:'早押○',stand_win:'起立○',norm_win:'正解',fast_l
 
 /* ---------- 初期画面ナビゲーション ---------- */
 W.authScreen=s=>{
-  ['authMenu','authJoin','authCreate'].forEach(id=>$(id).classList.toggle('hidden',id!==s));
+  ['authMenu','authJoin','authCreate','authHowto'].forEach(id=>$(id).classList.toggle('hidden',id!==s));
   if(s==='authJoin'){W.joinBack()}
   if(s==='authCreate')setTimeout(()=>$('createEventTitle').focus(),50);
 };
@@ -244,7 +271,7 @@ W.lookupRoom=async()=>{
   $('jRoomNo').textContent=id;$('jMode').textContent=mo?'持ち寄りボード':'ボードクイズ';$('jTitle').textContent=jr.v.title||'';
   $('jPassBox').classList.toggle('hidden',!jr.v.pass);$('jOrderBox').classList.toggle('hidden',!mo);
   $('jNameLbl').textContent=mo?'表示名（名簿の名前のままなら空欄でOK）':'名前 / 席番号';
-  $('joinPlayerName').value='';$('joinPlayerName').placeholder='表示名を入力';
+  $('joinPlayerName').value=mo?'':HANDLE();$('joinPlayerName').placeholder='表示名を入力';
   if(mo){
     const ps=Object.values(jr.v.players||{}).sort((a,b)=>a.order-b.order),mine=ps.find(p=>p.claimedBy===DEV);
     $('joinOrderSel').innerHTML='<option value="">自分の番号を選んでください</option>'+ps.map(p=>{
@@ -253,10 +280,14 @@ W.lookupRoom=async()=>{
     if(mine)W.pickOrder();
   }
   $('joinStep1').classList.add('hidden');$('joinStep2').classList.remove('hidden');
+  /* 保存済みの名前があれば、そのまま「入室する」を押すだけでよい */
+  setTimeout(()=>{const n=$('joinPlayerName');if(jr.v.pass)$('joinRoomPass').focus();else if(!mo&&n.value)$('btnJoin').focus();else if(!mo)n.focus()},50);
 };
 W.pickOrder=()=>{
   const p=Object.values(jr?.v.players||{}).find(x=>x.order===+$('joinOrderSel').value);
-  $('joinPlayerName').placeholder=p&&!/^No\.\d+$/.test(p.name)?p.name:'表示名を入力';
+  const named=p&&!/^No\.\d+$/.test(p.name);$('joinPlayerName').placeholder=named?p.name:'表示名を入力';
+  /* 名簿の名前が未登録（No.〇）なら、保存済みの名前を入れておく */
+  const n=$('joinPlayerName');if(!named&&!n.value)n.value=HANDLE();
 };
 W.joinRoom=async()=>{
   if(!jr)return;const {id,md,v}=jr;let name=$('joinPlayerName').value.trim();
@@ -280,6 +311,7 @@ W.joinRoom=async()=>{
     const ex=(await get(ref(db,`rooms/${id}/players/${pid}`))).exists();
     await (ex?update:set)(ref(db,`rooms/${id}/players/${pid}`),ex?{name}:{name,score:0});
   }
+  if(name)try{localStorage.quiz_handle=name}catch(e){}
   mode=md;roomId=id;isHost=false;LS.quiz_mode=md;LS.quiz_room_id=id;LS.quiz_is_host='false';enter();
 };
 W.leaveRoom=async()=>{
@@ -308,7 +340,7 @@ function spinify(root=document){root.querySelectorAll('input[type=number]:not([d
 })}
 W.openModal=id=>$(id).classList.remove('hidden');
 W.closeModal=id=>$(id).classList.add('hidden');
-W.addEventListener('keydown',e=>{if(e.key==='Escape')['editModal','botModal','settingsModal','mxModal'].forEach(W.closeModal)});
+W.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('mxModal').classList.contains('hidden'))return W.closeModal('mxModal');if(!$('mxScreen').classList.contains('hidden'))return W.closeScore();['editModal','botModal','settingsModal'].forEach(W.closeModal)}});
 spinify();
 
 function enter(){
@@ -569,28 +601,48 @@ const mList=()=>Object.entries(mP).map(([id,p])=>({id,...p})).sort((a,b)=>a.orde
 const byO=o=>mList().find(p=>p.order===o);
 const nSets=()=>Math.max(0,...Object.values(mP).map(p=>+p.order||0));
 const sc=p=>(p.currentPlus||0)-(p.currentMinus||0),sgn=v=>v>0?'+'+v:''+v,col=v=>v>0?'var(--cy)':v<0?'var(--mg)':'var(--mu)';
-W.setMTab=t=>{mTab=t;['play','total','matrix'].forEach(n=>{$('mt-'+n).classList.toggle('on',n===t);$({play:'mPlay',total:'mTotal',matrix:'mMatrix'}[n]).classList.toggle('hidden',n!==t)});if(t==='matrix')drawMatrix()};
+const mpFit=()=>document.body.classList.toggle('mp',mode==='mochi'&&!isHost&&mTab==='play'&&!!mP['p_'+myOrder]);
+W.setMTab=t=>{mTab=t;mpFit();['play','total'].forEach(n=>{$('mt-'+n).classList.toggle('on',n===t);$({play:'mPlay',total:'mTotal'}[n]).classList.toggle('hidden',n!==t)})};
+/* 得点表（旧・対戦表）は別画面 */
+let mxOn=false;
+W.openScore=()=>{mxOn=true;$('mxScreen').classList.remove('hidden');drawMatrix()};
+W.closeScore=()=>{mxOn=false;$('mxScreen').classList.add('hidden')};
 function bindMochi(){
   onValue(ref(db,`${R()}/gameState`),s=>{const n=s.val()||{currentSet:1,status:'standby'};if(n.currentSet!==mS.currentSet)mH=[];mS=n;drawMochi()});
   onValue(ref(db,`${R()}/players`),s=>{mP=s.val()||{};drawMochi();drawClaims();
     if(isHost&&document.activeElement!==$('rosterText'))$('rosterText').value=mList().map(p=>`${p.order},${p.name}`).join('\n');
-    if(mTab==='matrix'||isHost)drawMatrix()});
-  onValue(ref(db,`${R()}/matrix`),s=>{mM=s.val()||{};if(mTab==='matrix'||isHost)drawMatrix()});
+    if(mxOn)drawMatrix()});
+  onValue(ref(db,`${R()}/matrix`),s=>{mM=s.val()||{};drawMochi();if(mxOn)drawMatrix()});
 }
+/* 同点は同順位（1,1,3…）。戻り値は id → {rank,tie} */
+function rankMap(L,f){const s=[...L].sort((a,b)=>f(b)-f(a)),m={},c={};
+  s.forEach((p,i)=>{m[p.id]=i&&f(p)===f(s[i-1])?m[s[i-1].id]:i+1;c[m[p.id]]=(c[m[p.id]]||0)+1});
+  const o={};for(const k in m)o[k]={rank:m[k],tie:c[m[k]]>1};return o}
+const RKC=r=>r===1?'var(--yl)':r===2?'#cfe0ff':r===3?'#ff9a4d':'var(--mu)';
 function drawMochi(){
   const L=mList(),n=nSets(),set=mS.currentSet||1,st=mS.status||'standby',pr=byO(set),done=st==='done';
   const isPres=p=>!done&&p.order===set,mine=p=>p.order===myOrder&&!isHost;
   $('mSub').textContent=done?'全セット終了':`SET ${set} / ${n}`;
   $('mBanner').classList.toggle('hidden',done);
   $('mBanner').textContent=pr?`出題者: ${pr.name}`:`この番号は名簿にいません（欠番）`;
-  const row=(p,right)=>`<div class="rk ${mine(p)?'me':''}"><div class="flex items-center gap-2.5 min-w-0"><span class="num text-sm mu font-bold">#${one(p.order)}</span><span class="text-base font-bold truncate">${esc(p.name)}</span>${mine(p)?'<span class="tag" style="color:var(--cy)">YOU</span>':''}</div>${right}</div>`;
+  /* 左端は #番号 ではなく順位（通常ボードと同じ表示） */
+  const rkCell=r=>`<span class="num text-lg w-10 text-center font-black shrink-0" style="color:${RKC(r.rank)}">${one((r.tie?'T':'')+r.rank)}</span>`;
+  const row=(p,left,right)=>`<div class="rk ${mine(p)?'me':''}"><div class="flex items-center gap-2.5 min-w-0">${left}<span class="text-base font-bold truncate">${esc(p.name)}</span>${mine(p)?'<span class="tag" style="color:var(--cy)">YOU</span>':''}</div>${right}</div>`;
+  const others=L.filter(p=>!isPres(p)),rSet=rankMap(others,sc);
   $('mSetList').innerHTML='<div class="pn !p-1">'+[...L].sort((a,b)=>isPres(b)-isPres(a)||sc(b)-sc(a)||(b.currentPlus||0)-(a.currentPlus||0))
-    .map(p=>row(p,isPres(p)?'<span class="tag" style="color:var(--yl)">出題中</span>':`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+'</div>';
-  $('mTotList').innerHTML=[...L].sort((a,b)=>(b.score||0)-(a.score||0)||(b.totalPlus||0)-(a.totalPlus||0))
-    .map(p=>row(p,`<b class="num text-2xl font-black" style="color:${col(p.score||0)}">${one(p.score||0)}<small class="mu text-sm font-normal"> pt</small></b>`)).join('');
+    .map(p=>isPres(p)?row(p,'<span class="w-10 grid place-items-center shrink-0"><i class="mark w-7 h-7" title="出題者"></i></span>','<span class="tag" style="color:var(--yl)">出題中</span>')
+      :row(p,rkCell(rSet[p.id]),`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+'</div>';
+  /* 累計：前のセット（直近で確定したセットの1つ前）からの順位変動 */
+  const tot=p=>p.score||0,rNow=rankMap(L,tot),last=done?n:set-1;
+  const rPrev=last>=2?rankMap(L,p=>tot(p)-(+((mM[p.id]||{})['set_'+last])||0)):null;
+  $('mTotNote').classList.toggle('hidden',!rPrev);
+  const mv=p=>{if(!rPrev)return '';const d=rPrev[p.id].rank-rNow[p.id].rank;
+    return d>0?`<span class="mv" style="color:#4ee59a">▲${d}</span>`:d<0?`<span class="mv" style="color:var(--mg)">▼${-d}</span>`:'<span class="mv mu">―</span>'};
+  $('mTotList').innerHTML=[...L].sort((a,b)=>tot(b)-tot(a)||(b.totalPlus||0)-(a.totalPlus||0))
+    .map(p=>row(p,rkCell(rNow[p.id]),`<div class="flex items-center gap-3 shrink-0">${mv(p)}<b class="num text-2xl font-black" style="color:${col(tot(p))}">${one(tot(p))}<small class="mu text-sm font-normal"> pt</small></b></div>`)).join('');
   const me=mP['p_'+myOrder],pres=me&&isPres(me);
-  $('mPanel').classList.toggle('hidden',isHost||!me);$('mPres').classList.toggle('hidden',!pres);$('mNorm').classList.toggle('hidden',!!pres);
-  if(me){$('mName').textContent=`#${me.order} ${me.name}`;$('mTot').textContent=`通算 ${me.score||0} pt`;$('mPlus').textContent=me.currentPlus||0;$('mMinus').textContent=me.currentMinus||0;$('mNet').textContent=sgn(sc(me))+' pt'}
+  $('mPanel').classList.toggle('hidden',isHost||!me);mpFit();$('mPres').classList.toggle('hidden',!pres);$('mNorm').classList.toggle('hidden',!!pres);
+  if(me){$('mName').textContent=me.name;$('mTot').textContent=`通算 ${me.score||0} pt`;$('mPlus').textContent=me.currentPlus||0;$('mMinus').textContent=me.currentMinus||0;$('mNet').textContent=sgn(sc(me))+' pt'}
   $('mBtns').classList.toggle('off',st!=='in_set');
   $('mLock').textContent=st==='standby'?'GMの開始合図をお待ちください':st==='confirm'?'出題終了：今セットの得点を確認してください':done?'全セット終了':'正解・誤答のたびにボタンを押してください';
   if(isHost){$('mGm').classList.remove('hidden');
@@ -648,7 +700,7 @@ function drawMatrix(){
     }
     h+=`<td class="num text-base text-center font-black sticky right-0 z-10" style="background:#060a18;color:var(--cy)">${sum}</td></tr>`;
   });
-  $('mxBox').innerHTML=h+'</tbody></table>';$('mxHead').textContent=isHost?'対戦表（セルをクリックして修正）':'対戦表（閲覧のみ）';
+  $('mxBox').innerHTML=h+'</tbody></table>';$('mxHead').textContent=isHost?'修正したいセルをクリック':'閲覧のみ';
 }
 /* 対戦表の修正：セルをタップ→小窓で入力→保存で確定 */
 let mxT=null;
@@ -660,7 +712,8 @@ W.mxSave=async(clear)=>{if(!mxT)return;const raw=clear?'':$('mxVal').value.trim(
   if(raw!==''&&!/^[-+]?\d+$/.test(raw))return alert('整数を入力してください');
   await W.mCell(mxT.o,mxT.s,raw);W.closeModal('mxModal');toast(`#${mxT.o} の Set${mxT.s} を${raw===''?'空欄に':raw+' pt に'}しました`);mxT=null};
 W.mCell=async(o,s,raw)=>{
-  if(!isHost)return;const k='p_'+o,v=raw===''?null:parseInt(raw),row={...(mM[k]||{})};
+  if(!isHost)return;const k='p_'+o,v=raw===''?null:parseInt(raw);
+  let row={...(mM[k]||{})};try{row={...((await get(ref(db,`${R()}/matrix/${k}`))).val()||{})}}catch(e){} /* 最新の行から合計を出す */
   if(v!=null&&isNaN(v))return alert('数字を入力してください');
   if(v==null)delete row['set_'+s];else row['set_'+s]=v;
   await update(ref(db),{[`${R()}/matrix/${k}/set_${s}`]:v,[`${R()}/players/${k}/score`]:Object.values(row).reduce((a,x)=>a+(+x||0),0)});
@@ -715,7 +768,7 @@ W.exportMatrixCSV=()=>{
 </div>
 
 <!-- ログイン -->
-<div id="authView" class="max-w-sm mx-auto px-5 min-h-screen flex flex-col justify-center space-y-7 py-8">
+<div id="authView" class="max-w-sm mx-auto px-5 flex flex-col space-y-7 py-8">
   <div class="text-center">
     <i class="mark w-20 h-20 mb-4" style="filter:drop-shadow(0 8px 24px #0009)"></i><h1 class="hd text-4xl font-black leading-tight">BOARD QUIZ<br>LIVE</h1>
     <p class="text-sm mu mt-2 tracking-widest">REALTIME SCOREBOARD</p>
@@ -732,15 +785,23 @@ W.exportMatrixCSV=()=>{
       <span class="text-xs font-normal opacity-80">出題者・GMとして企画を始める</span>
     </button>
     <button id="resumeBtn" onclick="resumeHost()" class="btn ghost w-full py-3.5 text-sm hidden">前回のホストルームを再開</button>
-    <details class="pn text-sm">
-      <summary class="font-bold cursor-pointer" style="color:var(--yl)">はじめての方へ（使い方）</summary>
-      <div class="pt-3 space-y-3 leading-relaxed">
+    <button onclick="authScreen('authHowto')" class="btn ghost w-full py-3.5 text-sm" style="color:var(--yl);border-color:#ffd84d66">はじめての方へ（使い方） →</button>
+  </div>
+
+  <!-- 使い方 -->
+  <div id="authHowto" class="hidden pn space-y-4 text-sm">
+    <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
+      <b class="text-lg" style="color:var(--yl)">使い方</b>
+      <button onclick="authScreen('authMenu')" class="text-sm mu px-2 py-1">← 戻る</button>
+    </div>
+      <div class="space-y-4 leading-relaxed">
         <div><b style="color:var(--cy)">ボードクイズ</b>
           <ol class="howto mu"><li>出題者がルームを作り、4桁の番号を参加者に伝えます</li><li>出題者が問題を表示すると、参加者の画面に正解が出ます</li><li>参加者は自分の結果（正解・誤答など）を1つ押します</li><li>出題者が締め切ると、ボーナスも自動で計算されます</li></ol></div>
         <div><b style="color:var(--mg)">持ち寄りボード</b>
           <ol class="howto mu"><li>GMがルームを作り、名簿（出題順）を登録します</li><li>参加者は番号を入れて、名簿から自分を選びます</li><li>出題中は、出題者以外が正解・誤答のたびにボタンを押します</li><li>GMが確定すると、次の人の出題に進みます</li></ol></div>
+        <p class="text-xs mu">💡 出題者・GMはパソコン、参加者はスマホでの利用がおすすめです。一度入力した名前はこの端末に保存され、次からは自動で入ります。</p>
       </div>
-    </details>
+    <button onclick="authScreen('authMenu')" class="btn sel w-full py-3">はじめる</button>
   </div>
 
   <!-- 参加 -->
@@ -767,13 +828,13 @@ W.exportMatrixCSV=()=>{
       </div>
       <div>
         <label id="jNameLbl" class="text-sm mu block mb-1">名前 / 席番号</label>
-        <input type="text" id="joinPlayerName" placeholder="表示名を入力" class="inp">
+        <input type="text" id="joinPlayerName" placeholder="表示名を入力" autocomplete="nickname" onkeydown="if(event.key==='Enter')joinRoom()" class="inp">
       </div>
       <div id="jPassBox" class="hidden">
         <label class="text-sm mu block mb-1">パスワード</label>
         <input type="password" id="joinRoomPass" placeholder="出題者から聞いたパスワード" class="inp">
       </div>
-      <button onclick="joinRoom()" class="btn sel w-full py-4 text-lg">入室する</button>
+      <button id="btnJoin" onclick="joinRoom()" class="btn sel w-full py-4 text-lg">入室する</button>
       <button onclick="joinBack()" class="text-sm mu w-full">ルーム番号を入れ直す</button>
     </div>
   </div>
@@ -810,8 +871,8 @@ W.exportMatrixCSV=()=>{
 </div>
 
 <!-- メイン -->
-<div id="mainAppView" class="hidden max-w-md mx-auto min-h-screen flex flex-col pb-24">
-  <header id="appHeader" class="sticky top-0 z-40 px-3.5 py-2.5 space-y-1.5">
+<div id="mainAppView" class="hidden max-w-md mx-auto flex flex-col">
+  <header id="appHeader" class="z-40 px-3.5 py-2.5 space-y-1.5">
     <div class="flex justify-between items-center gap-1.5">
       <div class="flex items-center gap-1.5 min-w-0">
         <button onclick="leaveRoom()" class="text-xs mu px-2 py-1 border border-[#1e3066] whitespace-nowrap shrink-0">退出</button>
@@ -823,7 +884,6 @@ W.exportMatrixCSV=()=>{
         <div id="tabsMochi" class="tabs" style="display:none">
           <button id="mt-play" onclick="setMTab('play')" class="tab on">今セット</button>
           <button id="mt-total" onclick="setMTab('total')" class="tab">累計</button>
-          <button id="mt-matrix" onclick="setMTab('matrix')" class="tab">対戦表</button>
         </div>
         <div id="tabsQuiz" class="tabs flex">
           <button id="tab-player" onclick="setTab('player')" class="tab on">解答</button>
@@ -834,7 +894,7 @@ W.exportMatrixCSV=()=>{
     </div>
     <!-- 2段目：企画名＋（出題者のみ）採点の進行状況 -->
     <div class="flex items-center gap-3 min-w-0">
-      <div id="displayEventTitle" class="text-sm font-bold truncate mu min-w-0 shrink">ボードクイズ企画</div>
+      <div id="displayEventTitle" class="text-lg sm:text-xl font-black truncate min-w-0 shrink leading-snug" style="color:#fff">ボードクイズ企画</div>
       <div id="hdProg" class="hidden flex-1 flex items-center gap-2.5 min-w-[150px] justify-end">
         <div class="bar flex-1 max-w-[420px]"><i id="hostProgressBar"></i></div>
         <span id="hostSubmissionText" class="num text-xs font-bold shrink-0" style="color:var(--cy)">0/0人</span>
@@ -975,21 +1035,18 @@ W.exportMatrixCSV=()=>{
         </div>
       </div>
       <div id="mTotal" class="hidden pn !p-0">
-        <div class="px-4 py-3 border-b border-[#1e3066]"><b class="hd text-base">TOTAL RANKING</b></div>
-        <div id="mTotList"></div>
-      </div>
-      <div id="mMatrix" class="hidden pn !p-0">
-        <div class="p-3 flex justify-between items-center border-b border-[#1e3066]">
-          <span id="mxHead" class="text-sm font-bold" style="color:var(--yl)">対戦表</span>
-          <button class="btn sm" onclick="exportMatrixCSV()">CSV保存</button>
+        <div class="px-4 py-2.5 border-b border-[#1e3066] flex justify-between items-center gap-2">
+          <b class="hd text-base">TOTAL RANKING</b>
+          <button class="btn sm whitespace-nowrap" onclick="openScore()">得点表を見る →</button>
         </div>
-        <div id="mxBox" class="overflow-auto" style="max-height:70vh"></div>
+        <div id="mTotNote" class="px-4 pt-2 text-[11px] mu hidden">右の ▲▼ は前のセットからの順位変動</div>
+        <div id="mTotList"></div>
       </div>
     </div>
   </main>
   <p class="credit text-center pb-2 shrink-0">produced by <b>yamaneko</b></p>
 
-  <div id="stickyMyBar" class="hidden fixed bottom-0 left-0 right-0 max-w-md mx-auto px-4 py-3 flex justify-between items-center z-50" style="background:#001e62f7;border-top:3px solid var(--rd)">
+  <div id="stickyMyBar" class="hidden px-4 py-3 flex justify-between items-center z-50" style="background:#001e62f7;border-top:3px solid var(--rd)">
     <div class="flex items-center gap-3"><span id="stickyMyRank" class="num text-xl font-black" style="color:var(--yl)">--位</span><span class="text-sm font-bold">あなた</span></div>
     <span id="stickyMyScore" class="hd text-2xl font-black">0 pts</span>
   </div>
@@ -1007,7 +1064,18 @@ W.exportMatrixCSV=()=>{
   </div>
 </div>
 
-<!-- 小窓：対戦表の得点修正 -->
+<!-- 別画面：得点表（持ち寄り） -->
+<div id="mxScreen" class="hidden fixed inset-0 z-[55] flex flex-col" style="background:var(--bg)">
+  <div id="mxBar" class="shrink-0 flex items-center gap-3 px-3.5 py-2.5">
+    <button onclick="closeScore()" class="btn ghost sm whitespace-nowrap">← 戻る</button>
+    <b class="hd text-base whitespace-nowrap">得点表</b>
+    <span id="mxHead" class="text-xs mu truncate flex-1 min-w-0"></span>
+    <button class="btn sm whitespace-nowrap" onclick="exportMatrixCSV()">CSV保存</button>
+  </div>
+  <div class="flex-1 min-h-0 p-3.5"><div class="pn !p-0 h-full flex flex-col overflow-hidden"><div id="mxBox" class="overflow-auto flex-1 min-h-0"></div></div></div>
+</div>
+
+<!-- 小窓：得点表の得点修正 -->
 <div id="mxModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3" style="background:#000c;backdrop-filter:blur(4px)" onclick="if(event.target===this)closeModal('mxModal')">
   <div class="pn w-full max-w-sm space-y-4">
     <div class="flex justify-between items-start gap-2">
