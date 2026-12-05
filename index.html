@@ -116,7 +116,6 @@ body.gmp #mGm>div:first-child{flex:1;min-width:0;justify-content:flex-start}
 body.gmp #mGm>div:first-child>span,body.gmp #mGmHint,body.gmp #mGmSeatTxt{display:none}
 body.gmp #mGm>div:last-child{border:0;padding:0}
 body.gmp #mGmBtns{flex-wrap:wrap}
-body.host .delMe,body.gmp .delMe{display:none}
 /* 1台参加のスマホ：ヘッダーを1段に収めるため、招待・設定はアイコンだけ */
 @media (max-width:640px){body.gmp .ivs,body.gmp #btnSet .hdl{display:none}body.gmp #btnInvite::before{content:'🔗'}body.gmp #btnSet{margin-left:0}body.gmp #badge>span{display:none}body.gmp #tabsMochi .tab{padding:6px 8px}}
 body:not(.host) main:has(>#mochiView:not(.hidden)){padding-top:10px}
@@ -238,6 +237,7 @@ body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
 .hwk{margin-top:4px;font-size:.8rem}
 .hwk dt{font-weight:800;margin-top:8px;padding-left:7px;border-left:3px solid #4ee59a;line-height:1.2}
 .hwk dd{color:var(--mu);padding-left:10px;margin-top:2px}
+.terms{font-size:.8rem}.terms b{display:block;color:#fff;margin-bottom:2px}.terms .howto li{margin-top:2px}
 .hwl{margin-top:6px;font-size:.8rem}
 .hwl li{margin-left:1.1em;list-style:disc;margin-top:3px}
 .glitch{animation:gl .35s steps(2) 1}
@@ -344,12 +344,15 @@ let questions=[],players={},state=null,cfg={...DEF},botT=[],hostInit=false,rankL
 const SHORT={fast_win:'早押〇',stand_win:'起立〇',norm_win:'通常〇',fast_lose:'早押✕',stand_lose:'起立✕',norm_lose:'通常✕',void:'無効'};
 
 /* ---------- 初期画面ナビゲーション ---------- */
+let curAuth='authMenu';W.termsBack='authMenu';
 W.authScreen=s=>{
-  ['authMenu','authJoin','authCreate','authHowto'].forEach(id=>$(id).classList.toggle('hidden',id!==s));
-  /* 作成画面・使い方は縦に長いので、ロゴとタイトルを出さない */
-  $('authLogo').classList.toggle('hidden',s==='authCreate'||s==='authHowto');scrollTo(0,0);
+  if(s==='authTerms'&&curAuth!=='authTerms')W.termsBack=curAuth;curAuth=s;
+  ['authMenu','authJoin','authCreate','authHowto','authTerms'].forEach(id=>$(id).classList.toggle('hidden',id!==s));
+  /* 作成画面・使い方・規約は縦に長いので、ロゴとタイトルを出さない */
+  $('authLogo').classList.toggle('hidden',s==='authCreate'||s==='authHowto'||s==='authTerms');scrollTo(0,0);
   if(s==='authCreate')setTimeout(()=>$('createEventTitle').focus(),50);
 };
+W.howTab=t=>{$('howP').classList.toggle('hidden',t!=='p');$('howH').classList.toggle('hidden',t!=='h');$('hw-p').classList.toggle('on',t==='p');$('hw-h').classList.toggle('on',t==='h')};
 
 /* ---------- 起動 ---------- */
 W.addEventListener('DOMContentLoaded',()=>{
@@ -585,18 +588,6 @@ W.deleteRoom=async()=>{
   [QK(roomId),'quiz_shown_'+roomId,'quiz_gm_seat'].forEach(k=>LS.removeItem(k));
   if(LS.quiz_host_last===roomId)['quiz_host_last','quiz_host_ts'].forEach(k=>LS.removeItem(k));
   alert('ルームを削除しました');leaveClean();
-};
-/* 参加者：自分の名前と得点をルームから消して退出 */
-W.deleteMe=async()=>{
-  const mo=mode==='mochi';
-  if(!confirm(mo?'このルームから自分の名前を削除して退出しますか？\n\n得点は「No.'+myOrder+'」として残ります（ほかの人の順位や得点表が変わらないように）。元に戻せません。'
-    :'このルームから自分の名前と得点を削除して退出しますか？\n\n元に戻せません。'))return;
-  gone=true;
-  try{
-    if(mo){if(myOrder)await update(ref(db,`${R()}/players/p_${myOrder}`),{name:'No.'+myOrder,claimedBy:null})}
-    else if(pid)await set(ref(db,`${R()}/players/${pid}`),null);
-  }catch(e){gone=false;return alert('削除できませんでした。通信状況を確認してください')}
-  leaveClean();
 };
 /* ---------- Firebase 購読 ---------- */
 function bind(){
@@ -1166,90 +1157,135 @@ W.exportMatrixCSV=()=>{
     <button onclick="authScreen('authHowto')" class="btn ghost w-full py-3.5 text-sm" style="color:var(--yl);border-color:#ffd84d66">はじめての方へ（使い方） →</button>
   </div>
 
-  <!-- 使い方 -->
+  <!-- 使い方（参加する人／主催する人で切り替え） -->
   <div id="authHowto" class="hidden pn space-y-4 text-sm">
     <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
       <b class="text-lg" style="color:var(--yl)">使い方</b>
       <button onclick="authScreen('authMenu')" class="text-sm mu px-2 py-1">← 戻る</button>
     </div>
-      <div class="space-y-5 leading-relaxed">
-        <p class="mu">ボードクイズの得点を、参加者が自分のスマホで記録・集計するアプリです。アプリのインストールやアカウント登録はいりません。</p>
+    <p class="mu leading-relaxed">ボードクイズの得点を、参加者が自分のスマホで記録・集計するアプリです。アプリのインストールやアカウント登録はいりません。</p>
+    <div class="tabs flex">
+      <button id="hw-p" onclick="howTab('p')" class="tab on flex-1">参加する人</button>
+      <button id="hw-h" onclick="howTab('h')" class="tab flex-1">主催する人</button>
+    </div>
 
-        <div class="hw"><b class="hwt" style="color:var(--cy)">■ ボードクイズ</b>
-          <p class="text-xs mu">出題者が1人。全員が同じ問題に答えて、自分で採点します</p>
-          <div class="hws">出題者（パソコン推奨）</div>
-          <ol class="howto mu">
-            <li>「新しくルームを作成」→「ボードクイズ」を選んで作成します</li>
-            <li>「招待リンク」を押してLINEなどで送るか、4桁のルーム番号を伝えます</li>
-            <li>問題はCSV（問題,正解,解説）で読み込むか、「問題を編集」で入力します。問題リストの「順番を編集」で並べ替えもできます</li>
-            <li>「1. この問題を表示」で参加者の画面に問題と正解が出ます</li>
-            <li>全員の採点がそろったら「2. 締め切って次へ」。ボーナスも自動で計算されます</li>
-          </ol>
-          <div class="hws">参加者（スマホ）</div>
-          <ol class="howto mu">
-            <li>ニックネームとルーム番号を入れて「ルームに参加」（招待リンクなら番号は入力済み）</li>
-            <li>正解が表示されたら、自分の結果のボタンを1つ押します。締め切りまでは押し直せます</li>
-            <li>「順位」タブで全体のランキングが見られます</li>
-          </ol>
-          <div class="hws">得点（初期設定・［設定］で変更可）</div>
-          <div class="grid grid-cols-3 gap-1 text-xs text-center">
-            <span class="hwc">早押し<br><b>+3 / −3</b></span><span class="hwc">起立<br><b>+2 / −2</b></span><span class="hwc">通常<br><b>+1 / ±0</b></span>
-          </div>
-          <p class="text-xs mu mt-1.5">正解者が1人なら単独ボーナス +2、3人以下なら少数ボーナス +1。早押し・起立を使わないルールなら、［設定］でそのボタンを非表示にできます。</p>
-        </div>
-
-        <div class="hw"><b class="hwt" style="color:var(--mg)">■ 持ち寄りボード</b>
-          <p class="text-xs mu">参加者が順番に出題。出題者以外が、自分の正解・誤答の数を記録します</p>
-          <div class="hws">GM（パソコン推奨）</div>
-          <ol class="howto mu">
-            <li>「持ち寄りボード」を選び、参加人数（＝セット数）を入れて作成します</li>
-            <li>「第1セット開始」→ 出題が終わったら「出題終了」→ 数字を確認して「確定→次へ」</li>
-            <li>確定後の修正は「累計」の「得点表を見る」から、マスを押して直せます</li>
-            <li>点数・ボーナスのルール表示は［設定］→ ルール・参加者 で変更・非表示にできます</li>
-            <li>GMも出題者として参加するなら「＋ 自分も出題者として参加」。1台で進行と得点入力ができます（端末を分けるのがおすすめ）</li>
-          </ol>
-          <div class="hws">参加者（スマホ）</div>
-          <ol class="howto mu">
-            <li>ニックネームとルーム番号を入れて、何番目に出題するかを選びます</li>
-            <li>出題中は、正解・誤答のたびにボタンを押します。間違えたら「1つ元に戻す」</li>
-            <li>自分が出題する番は、得点の記録はお休みです</li>
-          </ol>
-        </div>
-
-        <div class="hw"><b class="hwt" style="color:#4ee59a">■ 決まりごと</b>
-          <dl class="hwk">
-            <dt>ニックネーム・企画名</dt><dd>全角12文字（半角24文字）まで</dd>
-            <dt>ルーム番号</dt><dd>4桁の数字（作成時に自動で決まります）。パスワードは任意</dd>
-            <dt>問題数</dt><dd>ボードクイズは999問まで</dd>
-            <dt>CSV</dt><dd>1行に「問題,正解,解説」（解説は省略可）。先頭に番号の列や見出し行があっても読み込めます。Excelで保存したCSVもOK</dd>
-            <dt>点数</dt><dd>正解・ボーナスは0〜10、誤答は−10〜0</dd>
-            <dt>持ち寄りの人数</dt><dd>2〜99人（人数＝セット数）。1つの番号には1台の端末だけ入れます</dd>
-            <dt>おすすめ環境</dt><dd>出題者・GMはパソコン、参加者はスマホ（ChromeやSafariなど最新のブラウザ）</dd>
-          </dl>
-        </div>
-
-        <div class="hw"><b class="hwt" style="color:var(--cy)">■ データの扱い</b>
-          <ul class="hwl mu">
-            <li>ルームに保存されるのは、ニックネーム・得点・表示した問題だけです。メールアドレスなどの登録はありません</li>
-            <li>読み込んだ問題リストは主催者の端末の中だけに保存され、参加者には「表示した問題」だけが届きます</li>
-            <li>ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除されます</li>
-            <li>主催者は［設定］の「このルームを削除する」で、すぐに削除できます</li>
-            <li>参加者は「順位」（持ち寄りは「累計」）タブのいちばん下から、自分の名前を削除して退出できます</li>
-          </ul>
-        </div>
-
-        <div class="hw"><b class="hwt" style="color:var(--yl)">■ よくある質問</b>
-          <dl class="hwq">
-            <dt>画面を閉じてしまった</dt><dd>同じ端末・同じブラウザで開き直すと、そのままルームに戻れます。得点も残っています。</dd>
-            <dt>LINEで開くと前の画面が出る</dt><dd>招待リンクから開けば、その招待先のルームが優先されます。</dd>
-            <dt>間違えて退出した</dt><dd>トップ画面のルーム番号に前回のルームが入っているので、そのまま「ルームに参加」で戻れます。</dd>
-            <dt>持ち寄りでスマホを替えたい</dt><dd>GMに［設定］→ ルール・参加者 の「入室中の端末」から解除してもらい、新しいスマホで同じ番号を選んでください。</dd>
-            <dt>電波が悪い</dt><dd>通信が切れると画面上に赤い表示が出ます。つながると自動で反映されます。</dd>
-            <dt>名前を変えたい</dt><dd>いったん退出して、新しい名前で同じルームに入り直してください（得点は残ります）。</dd>
-          </dl>
-        </div>
+    <!-- 参加する人 -->
+    <div id="howP" class="space-y-5 leading-relaxed">
+      <div class="hw"><b class="hwt" style="color:var(--cy)">■ 参加のしかた</b>
+        <ol class="howto mu">
+          <li>トップ画面でニックネームと、主催者から聞いた4桁のルーム番号を入れます（招待リンクから開いた場合は番号が入っています）</li>
+          <li>「ルームに参加」を押します。パスワードがあるルームでは、続けてパスワードを入れます</li>
+          <li>持ち寄りボードでは、自分が何番目に出題するかを選びます</li>
+        </ol>
       </div>
+      <div class="hw"><b class="hwt" style="color:var(--cy)">■ ボードクイズ</b>
+        <ol class="howto mu">
+          <li>主催者が問題を表示すると、画面に問題と正解が出ます</li>
+          <li>自分の結果（早押し・起立・通常の正解／誤答）のボタンを1つ押します。締め切りまでは押し直せます</li>
+          <li>「順位」タブで全体のランキングと自分の順位が見られます</li>
+        </ol>
+      </div>
+      <div class="hw"><b class="hwt" style="color:var(--mg)">■ 持ち寄りボード</b>
+        <ol class="howto mu">
+          <li>出題中は、正解・誤答のたびにボタンを押します（RULE欄の点数の分だけ押します）。間違えたら「1つ元に戻す」</li>
+          <li>自分が出題する番は「あなたが出題者です」と出て、得点の記録はお休みです</li>
+          <li>「累計」タブで全体のランキングと得点表が見られます</li>
+        </ol>
+      </div>
+      <div class="hw"><b class="hwt" style="color:var(--yl)">■ よくある質問</b>
+        <dl class="hwq">
+          <dt>画面を閉じてしまった</dt><dd>同じ端末・同じブラウザで開き直すと、そのままルームに戻れます。得点も残っています。</dd>
+          <dt>間違えて退出した</dt><dd>トップ画面のルーム番号に前回のルームが入っているので、そのまま「ルームに参加」で戻れます。</dd>
+          <dt>LINEで開くと前の画面が出る</dt><dd>招待リンクから開けば、その招待先のルームが優先されます。</dd>
+          <dt>名前を変えたい</dt><dd>いったん退出して、新しい名前で同じルームに入り直してください（得点は残ります）。ニックネームは全角12文字（半角24文字）までです。</dd>
+          <dt>持ち寄りでスマホを替えたい</dt><dd>主催者（GM）に「入室中の端末」の解除をお願いして、新しいスマホで同じ番号を選んでください。</dd>
+          <dt>電波が悪い</dt><dd>通信が切れると画面上に赤い表示が出ます。つながると自動で反映されます。</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- 主催する人 -->
+    <div id="howH" class="hidden space-y-5 leading-relaxed">
+      <div class="hw"><b class="hwt" style="color:var(--cy)">■ ボードクイズ</b>
+        <p class="text-xs mu">出題者が1人。全員が同じ問題に答えて、自分で採点します</p>
+        <ol class="howto mu">
+          <li>「新しくルームを作成」→「ボードクイズ」を選んで作成します</li>
+          <li>「招待リンク」を押してLINEなどで送るか、4桁のルーム番号を伝えます</li>
+          <li>問題はCSVで読み込むか、「問題を編集」で入力します。問題リストの「順番を編集」で並べ替えもできます（出題済みの問題は動かせません）</li>
+          <li>「1. この問題を表示」で参加者の画面に問題と正解が出ます</li>
+          <li>全員の採点がそろったら「2. 締め切って次へ」。ボーナスも自動で計算されます</li>
+        </ol>
+        <div class="hws">得点（初期設定・［設定］で変更可）</div>
+        <div class="grid grid-cols-3 gap-1 text-xs text-center">
+          <span class="hwc">早押し<br><b>+3 / −3</b></span><span class="hwc">起立<br><b>+2 / −2</b></span><span class="hwc">通常<br><b>+1 / ±0</b></span>
+        </div>
+        <p class="text-xs mu mt-1.5">正解者が1人なら単独ボーナス +2、3人以下なら少数ボーナス +1。早押し・起立を使わないルールなら、［設定］でそのボタンを非表示にできます。</p>
+      </div>
+      <div class="hw"><b class="hwt" style="color:var(--mg)">■ 持ち寄りボード</b>
+        <p class="text-xs mu">参加者が順番に出題。出題者以外が、自分の正解・誤答の数を記録します</p>
+        <ol class="howto mu">
+          <li>「持ち寄りボード」を選び、参加人数（＝セット数）を入れて作成します</li>
+          <li>「第1セット開始」→ 出題が終わったら「出題終了」→ 数字を確認して「確定→次へ」</li>
+          <li>確定後の修正は「累計」の「得点表を見る」から、マスを押して直せます</li>
+          <li>点数・ボーナスのルール表示は［設定］→ ルール・参加者 で変更・非表示にできます</li>
+          <li>GMも出題者として参加するなら「＋ 自分も出題者として参加」。1台で進行と得点入力ができます（端末を分けるのがおすすめ）</li>
+        </ol>
+      </div>
+      <div class="hw"><b class="hwt" style="color:#4ee59a">■ 決まりごと</b>
+        <dl class="hwk">
+          <dt>企画名・ニックネーム</dt><dd>全角12文字（半角24文字）まで</dd>
+          <dt>ルーム番号</dt><dd>4桁の数字（作成時に自動で決まります）。パスワードは任意</dd>
+          <dt>問題数</dt><dd>ボードクイズは999問まで</dd>
+          <dt>CSV</dt><dd>1行に「問題,正解,解説」（解説は省略可）。先頭に番号の列や見出し行があっても読み込めます。Excelで保存したCSVもOK</dd>
+          <dt>点数</dt><dd>正解・ボーナスは0〜10、誤答は−10〜0</dd>
+          <dt>持ち寄りの人数</dt><dd>2〜99人（人数＝セット数）。1つの番号には1台の端末だけ入れます</dd>
+          <dt>おすすめ環境</dt><dd>主催者はパソコン、参加者はスマホ（ChromeやSafariなど最新のブラウザ）</dd>
+        </dl>
+      </div>
+      <div class="hw"><b class="hwt" style="color:var(--cy)">■ データの扱い</b>
+        <ul class="hwl mu">
+          <li>ルームに保存されるのは、企画名・ニックネーム・得点・表示した問題だけです。メールアドレスなどの登録はありません</li>
+          <li>読み込んだ問題リストは主催者の端末の中だけに保存され、参加者には「表示した問題」だけが届きます</li>
+          <li>ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除されます</li>
+          <li>終わったら［設定］の「このルームを削除する」で、すぐに削除できます（この端末の問題リストも消えます）</li>
+        </ul>
+      </div>
+      <div class="hw"><b class="hwt" style="color:var(--yl)">■ よくある質問</b>
+        <dl class="hwq">
+          <dt>主催者の画面に戻りたい</dt><dd>トップ画面のルーム番号に自分のルームの番号を入れると「主催者として戻ります」と出て、そのまま戻れます（作成した端末・ブラウザのみ）。</dd>
+          <dt>参加者がスマホを替えた（持ち寄り）</dt><dd>［設定］→ ルール・参加者 の「入室中の端末」から解除すると、新しいスマホで同じ番号を選べます。</dd>
+          <dt>参加者の名前を直したい（持ち寄り）</dt><dd>［設定］→ ルール・参加者 の「名前・人数の編集」から直せます。</dd>
+          <dt>共用のパソコンで使った</dt><dd>終わったらルームを削除してください。問題リストも端末から消えます。</dd>
+        </dl>
+      </div>
+    </div>
+
     <button onclick="authScreen('authMenu')" class="btn sel w-full py-3">はじめる</button>
+    <button onclick="authScreen('authTerms')" class="text-xs mu underline w-full">利用規約</button>
+  </div>
+
+  <!-- 利用規約 -->
+  <div id="authTerms" class="hidden pn space-y-4 text-sm">
+    <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
+      <b class="text-lg" style="color:var(--yl)">利用規約</b>
+      <button onclick="authScreen(termsBack)" class="text-sm mu px-2 py-1">← 戻る</button>
+    </div>
+    <div class="terms mu leading-relaxed space-y-3.5">
+      <p>この利用規約（以下「本規約」）は、「Board Quiz Live」（以下「本サービス」）の利用条件を定めるものです。本サービスを利用した時点で、本規約に同意したものとみなします。</p>
+      <div><b>第1条（本サービス）</b><p>本サービスは、個人（yamaneko。以下「運営者」）が運営する、ボードクイズの得点を記録・集計するための無料のWebアプリです。</p></div>
+      <div><b>第2条（利用者の責任）</b><p>ルームで使う問題・企画名・ニックネームなどの内容は、それを入力した利用者の責任で扱ってください。第三者の著作権その他の権利を侵害する問題や文章は使用しないでください。</p></div>
+      <div><b>第3条（禁止事項）</b><p>次の行為を禁止します。</p>
+        <ol class="howto"><li>法令または公序良俗に反する行為</li><li>他人の著作権・肖像権・プライバシーなどの権利を侵害する行為</li><li>誹謗中傷、差別的・わいせつな表現をニックネームや問題に使う行為</li><li>他人になりすます行為、他人の個人情報を掲載する行為</li><li>不正アクセスや、サーバーに過度な負荷をかけるなど、本サービスの運営を妨げる行為</li><li>その他、運営者が不適切と判断する行為</li></ol></div>
+      <div><b>第4条（データの取り扱い）</b>
+        <ol class="howto"><li>ルームには、企画名・ニックネーム・得点・表示した問題と、端末を見分けるためのランダムな番号が保存されます。保存先はGoogle LLCが提供するFirebaseです</li><li>メールアドレス・氏名などの個人情報の登録は求めません。ニックネームに本名などを使う場合は、利用者の判断で行ってください</li><li>主催者が読み込んだ問題リストは、主催者の端末（ブラウザ）の中だけに保存されます</li><li>ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除されます。主催者はいつでもルームを削除できます</li><li>ニックネームなど、端末に保存された情報は、ブラウザのデータを削除すると消えます</li><li>画面の表示のため、外部のサービス（Google Fontsなど）からフォント等を読み込んでいます</li></ol></div>
+      <div><b>第5条（免責）</b>
+        <ol class="howto"><li>本サービスは現状のまま提供され、正確性・継続性・特定の目的への適合性を保証しません</li><li>通信障害・不具合・データの消失、利用者どうしのトラブルなどにより生じた損害について、運営者は、故意または重大な過失による場合を除き、責任を負いません</li><li>大会など結果が重要な場面では、紙などの予備の記録も用意することをおすすめします</li></ol></div>
+      <div><b>第6条（サービスの変更・停止）</b><p>運営者は、予告なく本サービスの内容を変更し、または提供を停止・終了することがあります。</p></div>
+      <div><b>第7条（規約の変更）</b><p>運営者は、必要に応じて本規約を変更できます。変更後の規約は、このページに掲載した時点から効力を持ちます。</p></div>
+      <div><b>お問い合わせ</b><p>本サービスについてのお問い合わせは、運営者（yamaneko）へ、本サービスを案内しているSNSなどからご連絡ください。</p></div>
+      <p class="text-xs">2026年12月5日 制定</p>
+    </div>
+    <button onclick="authScreen(termsBack)" class="btn sel w-full py-3">戻る</button>
   </div>
 
   <!-- 参加 -->
@@ -1307,8 +1343,9 @@ W.exportMatrixCSV=()=>{
     </div>
     <p class="text-xs leading-relaxed px-2.5 py-2" style="color:var(--yl);border:1px solid #ffe14d55;background:#ffe14d0d">💻 出題者・GMはパソコンがおすすめ（問題・進行・参加者を1画面で操作できます）</p>
     <button onclick="createRoom()" class="btn mg sel w-full py-4 text-lg">ルームを作成して開始</button>
+    <p class="text-xs mu text-center" style="margin-top:6px">作成すると<a href="#" onclick="authScreen('authTerms');return false" class="underline">利用規約</a>に同意したものとみなします</p>
   </div>
-  <p class="credit text-center">produced by <b>yamaneko</b></p>
+  <p class="credit text-center">produced by <b>yamaneko</b> ・ <a href="#" onclick="authScreen('authTerms');return false" class="underline">利用規約</a></p>
 </div>
 
 <!-- メイン -->
@@ -1378,7 +1415,6 @@ W.exportMatrixCSV=()=>{
       <div class="pn !p-0">
         <div class="px-4 py-3 border-b border-[#1e3066]"><b class="hd text-base">RANKING</b></div>
         <div id="scoreboardList"></div>
-        <div class="delMe text-center py-3"><button onclick="deleteMe()" class="text-xs mu underline">自分の名前と得点を削除して退出</button></div>
       </div>
     </div>
 
@@ -1482,7 +1518,6 @@ W.exportMatrixCSV=()=>{
         </div>
         <div id="mTotNote" class="px-4 pt-2 text-[11px] mu hidden">点数の右の ▲▼ は前のセットからの順位変動</div>
         <div id="mTotList"></div>
-        <div class="delMe text-center py-3"><button onclick="deleteMe()" class="text-xs mu underline">自分の名前を削除して退出</button></div>
       </div>
     </div>
   </main>
