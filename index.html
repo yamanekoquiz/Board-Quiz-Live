@@ -237,6 +237,31 @@ body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
 .hwk{margin-top:4px;font-size:.8rem}
 .hwk dt{font-weight:800;margin-top:8px;padding-left:7px;border-left:3px solid #4ee59a;line-height:1.2}
 .hwk dd{color:var(--mu);padding-left:10px;margin-top:2px}
+/* ローディング：ボードを持った猫。ボードの文字が ? → Q → ! と変わる */
+#loader{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#0a2a7a,#00113d 75%);transition:opacity .35s}
+#loader.hidden{display:none}#loader.out{opacity:0}
+.ld-box{text-align:center;width:min(78vw,300px)}
+.ld-svg{width:min(52vw,210px);margin:0 auto;overflow:visible}
+.ld-board{animation:ldBob 1.4s ease-in-out infinite;transform-origin:100px 130px}
+.ld-cat{animation:ldBob 1.4s ease-in-out infinite;animation-delay:-.12s}
+.ld-tail{animation:ldTail 1.1s ease-in-out infinite alternate;transform-origin:148px 150px}
+.ld-ear-l{animation:ldEar 2.8s infinite;transform-origin:80px 46px}
+.ld-ear-r{animation:ldEar 2.8s infinite 1.3s;transform-origin:120px 46px}
+.ld-eyes{animation:ldBlink 3.2s infinite;transform-origin:100px 60px}
+.ld-g{font:900 62px 'Orbitron',sans-serif;opacity:0;animation:ldGlyph 2.4s infinite}
+.ld-g.g1{fill:#ff5f4d}.ld-g.g2{fill:#001e62;animation-delay:.8s}.ld-g.g3{fill:#f5a700;animation-delay:1.6s}
+.ld-msg{margin-top:18px;font-weight:700;letter-spacing:.08em}
+.ld-dots{display:flex;gap:7px;justify-content:center;margin-top:10px}
+.ld-dots i{width:7px;height:7px;border-radius:50%;background:var(--yl);animation:ldDot 1s infinite}
+.ld-dots i:nth-child(2){animation-delay:.15s}.ld-dots i:nth-child(3){animation-delay:.3s}
+.ld-tip{margin-top:16px;font-size:.75rem;color:var(--mu);line-height:1.6;min-height:3.2em}
+@keyframes ldBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes ldTail{from{transform:rotate(-10deg)}to{transform:rotate(14deg)}}
+@keyframes ldEar{0%,88%,100%{transform:rotate(0)}92%{transform:rotate(-14deg)}96%{transform:rotate(6deg)}}
+@keyframes ldBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes ldGlyph{0%{opacity:0;transform:translateY(8px)}8%,30%{opacity:1;transform:translateY(0)}38%,100%{opacity:0;transform:translateY(-6px)}}
+@keyframes ldDot{0%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){#loader *{animation:none!important}.ld-g.g1{opacity:1}}
 .terms{font-size:.8rem}.terms b{display:block;color:#fff;margin-bottom:2px}.terms .howto li{margin-top:2px}
 .hwl{margin-top:6px;font-size:.8rem}
 .hwl li{margin-left:1.1em;list-style:disc;margin-top:3px}
@@ -355,7 +380,7 @@ W.authScreen=s=>{
 W.howTab=t=>{$('howP').classList.toggle('hidden',t!=='p');$('howH').classList.toggle('hidden',t!=='h');$('hw-p').classList.toggle('on',t==='p');$('hw-h').classList.toggle('on',t==='h')};
 
 /* ---------- 起動 ---------- */
-W.addEventListener('DOMContentLoaded',()=>{
+W.addEventListener('DOMContentLoaded',async()=>{
   /* 3列×2段：上段＝正解（通常・早押し・起立）、下段＝誤答 */
   $('btnScoreBox').innerHTML=['fast','stand','norm'].map(t=>['win','lose'].map(r=>{const k=t+'_'+r;
     return `<button id="b_${k}" onclick="submitAction('${k}')" class="btn act ${r}"><span>${LBL[k]}</span><b id="bd_${k}" class="num"></b></button>`}).join('')).join('');
@@ -366,7 +391,9 @@ W.addEventListener('DOMContentLoaded',()=>{
   if(roomId&&(isHost||(mode==='mochi'?myOrder:pid)))return enter();
   $('menuName').value=HANDLE();
   /* 招待リンクの番号、なければ前回いたルームの番号を入れておく */
-  const pre=u||LS.quiz_last_room||'';
+  let pre=u||LS.quiz_last_room||'';
+  /* 前回のルームが時間切れ・削除済みなら、番号は残さず空欄にする */
+  if(!u&&pre){try{const m=(await roomMeta(`rooms/${pre}`))||(await roomMeta(`motiyori_rooms/${pre}`));if(!m||expired(m)){LS.removeItem('quiz_last_room');pre=''}}catch(e){}}
   if(pre){$('joinRoomId').value=pre;W.previewRoom()}
   setTimeout(()=>{if(!$('authMenu').classList.contains('hidden'))($('menuName').value?(pre?$('btnQuick'):$('joinRoomId')):$('menuName')).focus()},80);
 });
@@ -393,9 +420,18 @@ async function sweep(){
 /* 「この部屋に誰かいる」の合図。消えたルームに書き込んで復活させないよう、残っているときだけ更新 */
 const beat=async()=>{if(!roomId)return;try{if((await get(ref(db,R()+'/createdAt'))).exists())await set(ref(db,R()+'/lastActive'),Date.now())}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('mainAppView').classList.contains('hidden'))beat()});
+/* ---------- ローディング画面 ----------
+   入室・作成のたびに少し待ってもらう（気軽な出入りを減らす）。通信が早く終わっても最低 min ミリ秒は表示 */
+const TIPS=['ルームは作成から24時間、または誰もいない状態が3時間続くと自動で消えます','画面を閉じても、同じ端末で開き直せばルームに戻れます','ニックネームは全角12文字（半角24文字）までです','ルームを出入りすると、ほかの参加者の画面にも影響します。退出は必要なときだけに','困ったときはトップ画面の「使い方」をご覧ください'];
+let ldT0=0,ldMin=0;
+const ldOn=(msg,min=2400)=>{ldT0=Date.now();ldMin=min;$('ldMsg').textContent=msg;$('ldTip').textContent='TIPS：'+TIPS[Math.floor(Math.random()*TIPS.length)];const l=$('loader');l.classList.remove('hidden','out')};
+const ldWait=()=>new Promise(r=>setTimeout(r,Math.max(0,ldMin-(Date.now()-ldT0))));
+const ldOff=()=>{const l=$('loader');if(l.classList.contains('hidden'))return;l.classList.add('out');setTimeout(()=>l.classList.add('hidden'),350)};
 let crBusy=false;
 W.createRoom=async()=>{
   if(crBusy)return;crBusy=true;
+  if(newMode==='mochi'){const n=+$('createSize').value;if(!(n>=2&&n<=99)){crBusy=false;alert('参加人数（2〜99人）を入力してください');$('createSize').focus();return}}
+  ldOn('ルームを準備しています',2800);
   try{
     let id,ex,tries=0;
     sweep();
@@ -409,7 +445,6 @@ W.createRoom=async()=>{
     const mo=newMode==='mochi',title=clip12($('createEventTitle').value.trim())||(mo?'持ち寄りボード':'ボードクイズ企画'),now=Date.now();
     if(mo){
       const n=+$('createSize').value,pl={};
-      if(!(n>=2&&n<=99)){alert('参加人数（2〜99人）を入力してください');$('createSize').focus();return}
       for(let i=1;i<=n;i++)pl['p_'+i]={name:'No.'+i,order:i,totalPlus:0,totalMinus:0,score:0,currentPlus:0,currentMinus:0};
       await set(ref(db,`motiyori_rooms/${id}`),{pass:pass||'',title,createdAt:now,lastActive:now,gameState:{currentSet:1,status:'standby'},players:pl});
     }else await set(ref(db,`rooms/${id}`),{pass:pass||'',title,createdAt:now,lastActive:now,gameState:{status:'standby',qNum:1,qText:'',aText:'',cText:'',pointConfig:{...DEF}}});
@@ -418,8 +453,8 @@ W.createRoom=async()=>{
     /* 前のルームの問題リストはこの端末から消す（共用PCに問題が残らないように） */
     Object.keys(localStorage).concat(Object.keys(LS)).forEach(k=>{if(/^quiz_(q|shown)_\d+$/.test(k)||k==='quiz_questions'){try{LS.removeItem(k)}catch(e){}}});
     mode=newMode;roomId=id;isHost=true;LS.quiz_mode=mode;LS.quiz_host_mode=mode;LS.quiz_room_id=id;LS.quiz_is_host='true';LS.quiz_host_last=id;
-    LS.quiz_room_ts=LS.quiz_host_ts=now;enter();
-  }catch(e){console.error(e);alert('ルームを作成できませんでした\n'+(e.code||'')+' '+(e.message||e))}
+    LS.quiz_room_ts=LS.quiz_host_ts=now;await ldWait();enter();ldOff();
+  }catch(e){console.error(e);ldOff();alert('ルームを作成できませんでした\n'+(e.code||'')+' '+(e.message||e))}
   finally{crBusy=false}
 };
 W.resumeHost=()=>{roomId=LS.quiz_host_last;mode=LS.quiz_host_mode||'quiz';isHost=true;LS.quiz_mode=mode;LS.quiz_room_id=roomId;LS.quiz_is_host='true';LS.quiz_room_ts=LS.quiz_host_ts||'';enter()};
@@ -436,6 +471,11 @@ W.lookupRoom=async()=>{
   if(!snap.exists()){alert('このルーム番号は見つかりませんでした。\n出題者に番号をもう一度確認してください');return false}
   jr={id,md,v:snap.val()};const mo=md==='mochi';
   $('jRoomNo').textContent=id;$('jMode').textContent=mo?'持ち寄りボード':'ボードクイズ';$('jTitle').textContent=jr.v.title||'';
+  /* ルームの中身（人数・進み具合）を見せて、入る前に確認してもらう */
+  const gs=jr.v.gameState||{},pl=Object.values(jr.v.players||{}),st=gs.status||'standby';
+  $('jInfo').textContent=mo?`${pl.length}人で出題 ・ ${st==='standby'&&(gs.currentSet||1)===1?'開始前':`第${gs.currentSet||1}セット`}`+(jr.v.pass?' ・ パスワードあり':'')
+    :`参加者 ${pl.length}人 ・ ${st==='standby'&&(gs.qNum||1)===1?'開始前':`第${gs.qNum||1}問`}`+(jr.v.pass?' ・ パスワードあり':'');
+  $('joinRoomPass').value='';
   $('jPassBox').classList.toggle('hidden',!jr.v.pass);$('jOrderBox').classList.toggle('hidden',!mo);
   $('jNameLbl').textContent='ニックネーム';
   $('joinPlayerName').value=HANDLE();$('joinPlayerName').placeholder='表示名を入力';
@@ -450,8 +490,8 @@ function orderOpts(players){
     const me=p.claimedBy===DEV,used=p.claimedBy&&!me;
     return `<option value="${p.order}" ${used?'disabled':''} ${me?'selected':''}>${p.order}番目${used?`　${esc(p.name)}（入室済み）`:me?`　${esc(p.name)}（この端末）`:unnamedP(p)?'':`　${esc(p.name)}`}</option>`}).join('');
 }
-/* トップ画面の「ルームに参加」：通常ボードでパスワードなしなら、そのまま入室。
-   パスワードや持ち寄りの「自分の番号」が必要なときだけ、もう1画面だけ聞く */
+/* トップ画面の「ルームに参加」：確認画面（企画名・人数など）を出して「入る／入らない」を選んでもらう。
+   入った時点で利用規約に同意したものとみなす。パスワードや持ち寄りの番号もこの画面で聞く */
 let qjBusy=false;
 W.quickJoin=async()=>{
   if(qjBusy)return;qjBusy=true;
@@ -464,7 +504,6 @@ W.quickJoin=async()=>{
     const mo=jr.md==='mochi';
     $('joinPlayerName').value=name;if(!name){alert('ニックネームを入力してください');$('menuName').focus();return}
     $('jNameBox').classList.add('hidden'); /* トップで入力済みなので2画面目では聞かない */
-    if(!mo&&!jr.v.pass)return await W.joinRoom();
     W.authScreen('authJoin');
     setTimeout(()=>{if(jr.v.pass)$('joinRoomPass').focus();else if(mo)$('joinOrderSel').focus()},50);
   }finally{qjBusy=false}
@@ -484,18 +523,21 @@ W.previewRoom=async()=>{
 };
 W.pickOrder=()=>{};
 let jnBusy=false;
-W.joinRoom=async()=>{if(jnBusy)return;jnBusy=true;try{await doJoin()}catch(e){console.error(e);alert('入室できませんでした。電波の良い場所でもう一度お試しください')}finally{jnBusy=false}};
+W.joinRoom=async()=>{if(jnBusy)return;jnBusy=true;try{await doJoin()}catch(e){console.error(e);ldOff();alert('入室できませんでした。電波の良い場所でもう一度お試しください')}finally{jnBusy=false}};
+/* 入力の確認が済んでから、ローディングを出して入室処理。途中で止まったら（番号が埋まっていた等）ローディングを閉じて知らせる */
+const ldAlert=m=>{ldOff();alert(m)};
 async function doJoin(){
   if(!jr)return;const {id,md,v}=jr;let name=clip12($('joinPlayerName').value.trim());
   if(v.pass&&v.pass!==await hash($('joinRoomPass').value.trim()))return alert('パスワードが違います');
   if(md==='mochi'){
     const o=+$('joinOrderSel').value;if(!o)return alert('出題順の番号を選んでください');
     if(!name)return alert('ニックネームを入力してください');
+    ldOn('ルームに入っています');
     const base=`motiyori_rooms/${id}/players/p_${o}`,cur=(await get(ref(db,base))).val();
-    if(!cur)return alert(`${o}番目 はありません。GMに確認してください`);
+    if(!cur)return ldAlert(`${o}番目 はありません。GMに確認してください`);
     /* 1つの番号は1台の端末だけが使える（同時に2人が入っても、先に確保した方だけが成功する） */
     const r=await runTransaction(ref(db,base+'/claimedBy'),c=>!c||c===DEV?DEV:undefined);
-    if(!r.committed)return alert(`${o}番目 は別の端末ですでに入室しています。\n\n自分の番号で間違いなければ、GMに「設定 → ルール・参加者」から解除してもらってください。`);
+    if(!r.committed)return ldAlert(`${o}番目 は別の端末ですでに入室しています。\n\n自分の番号で間違いなければ、GMに「設定 → ルール・参加者」から解除してもらってください。`);
     /* この端末が同じルームで別の番号を確保していたら外す */
     const u={};Object.entries(v.players||{}).forEach(([k,p])=>{if(k!=='p_'+o&&p.claimedBy===DEV)u[`motiyori_rooms/${id}/players/${k}/claimedBy`]=null});
     if(name)u[base+'/name']=name;
@@ -503,12 +545,13 @@ async function doJoin(){
     myOrder=o;LS.quiz_order=o;
   }else{
     if(!name)return alert('名前を入力してください');
+    ldOn('ルームに入っています');
     if(!pid){pid=push(ref(db,`rooms/${id}/players`)).key;LS.quiz_player_id=pid}
     const ex=(await get(ref(db,`rooms/${id}/players/${pid}`))).exists();
     await (ex?update:set)(ref(db,`rooms/${id}/players/${pid}`),ex?{name}:{name,score:0});
   }
   if(name)try{localStorage.quiz_handle=name}catch(e){}
-  mode=md;roomId=id;isHost=false;LS.quiz_mode=md;LS.quiz_room_id=id;LS.quiz_is_host='false';LS.quiz_room_ts=v.createdAt||'';enter();
+  mode=md;roomId=id;isHost=false;LS.quiz_mode=md;LS.quiz_room_id=id;LS.quiz_is_host='false';LS.quiz_room_ts=v.createdAt||'';await ldWait();enter();ldOff();
 };
 W.leaveRoom=async()=>{
   /* 確認なしで退出。トップ画面のルーム番号に今のルームを入れておくので、押し間違えてもすぐ戻れる。
@@ -1127,6 +1170,35 @@ W.exportMatrixCSV=()=>{
   </div>
 </div>
 
+<!-- 入室・作成時のローディング（ボードを持った猫） -->
+<div id="loader" class="hidden" aria-live="polite">
+  <div class="ld-box">
+    <svg viewBox="0 0 200 190" class="ld-svg" aria-hidden="true">
+      <g class="ld-tail"><path d="M148 150 C178 146 186 118 172 96" fill="none" stroke="#e8e4f2" stroke-width="10" stroke-linecap="round"/></g>
+      <g class="ld-cat">
+        <g class="ld-ear-l"><path d="M66 52 L72 14 L98 38 Z" fill="#e8e4f2"/><path d="M72 46 L75 24 L90 38 Z" fill="#ff9fb8"/></g>
+        <g class="ld-ear-r"><path d="M134 52 L128 14 L102 38 Z" fill="#e8e4f2"/><path d="M128 46 L125 24 L110 38 Z" fill="#ff9fb8"/></g>
+        <ellipse cx="100" cy="62" rx="42" ry="34" fill="#e8e4f2"/>
+        <g class="ld-eyes"><ellipse cx="84" cy="60" rx="5" ry="7" fill="#0b1640"/><ellipse cx="116" cy="60" rx="5" ry="7" fill="#0b1640"/></g>
+        <path d="M96 72 L104 72 L100 77 Z" fill="#ff7fa0"/>
+        <path d="M100 77 Q95 83 90 80 M100 77 Q105 83 110 80" fill="none" stroke="#0b1640" stroke-width="2" stroke-linecap="round"/>
+        <path d="M74 72 L56 69 M74 77 L56 80 M126 72 L144 69 M126 77 L144 80" stroke="#9a96ad" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+      <g class="ld-board">
+        <rect x="34" y="86" width="132" height="88" rx="10" fill="#fff" stroke="#1e3066" stroke-width="5"/>
+        <text x="100" y="148" text-anchor="middle" class="ld-g g1">?</text>
+        <text x="100" y="148" text-anchor="middle" class="ld-g g2">Q</text>
+        <text x="100" y="148" text-anchor="middle" class="ld-g g3">!</text>
+        <ellipse cx="58" cy="88" rx="13" ry="9" fill="#e8e4f2" stroke="#c9c4d8" stroke-width="1.5"/>
+        <ellipse cx="142" cy="88" rx="13" ry="9" fill="#e8e4f2" stroke="#c9c4d8" stroke-width="1.5"/>
+      </g>
+    </svg>
+    <p id="ldMsg" class="ld-msg">ルームに入っています</p>
+    <div class="ld-dots"><i></i><i></i><i></i></div>
+    <p id="ldTip" class="ld-tip"></p>
+  </div>
+</div>
+
 <!-- ログイン -->
 <div id="authView" class="max-w-sm mx-auto px-5 flex flex-col space-y-7 py-8">
   <div id="authLogo" class="text-center">
@@ -1149,7 +1221,6 @@ W.exportMatrixCSV=()=>{
       </div>
       <button id="btnQuick" onclick="quickJoin()" class="btn sel w-full py-4 text-lg">ルームに参加</button>
     </div>
-    <div class="flex items-center gap-3 text-xs mu font-bold"><span class="flex-1 h-px" style="background:#ffffff2e"></span>OR<span class="flex-1 h-px" style="background:#ffffff2e"></span></div>
     <button onclick="authScreen('authCreate')" class="btn mg w-full py-3.5 text-base flex flex-col items-center gap-0.5">
       <span>新しくルームを作成</span>
       <span class="text-xs font-normal opacity-80">出題者・GMとして企画を始める</span>
@@ -1174,8 +1245,8 @@ W.exportMatrixCSV=()=>{
       <div class="hw"><b class="hwt" style="color:var(--cy)">■ 参加のしかた</b>
         <ol class="howto mu">
           <li>トップ画面でニックネームと、主催者から聞いた4桁のルーム番号を入れます（招待リンクから開いた場合は番号が入っています）</li>
-          <li>「ルームに参加」を押します。パスワードがあるルームでは、続けてパスワードを入れます</li>
-          <li>持ち寄りボードでは、自分が何番目に出題するかを選びます</li>
+          <li>「ルームに参加」を押すと確認画面が出ます。企画名を確かめて「入る」を押します（パスワードがあるルームではここで入力）</li>
+          <li>持ち寄りボードでは、確認画面で自分が何番目に出題するかを選びます</li>
         </ol>
       </div>
       <div class="hw"><b class="hwt" style="color:var(--cy)">■ ボードクイズ</b>
@@ -1292,13 +1363,15 @@ W.exportMatrixCSV=()=>{
   <div id="authJoin" class="hidden pn space-y-4">
     <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
       <b class="text-lg" style="color:var(--cy)">ルームに参加</b>
-      <button onclick="authScreen('authMenu')" class="text-sm mu px-2 py-1">← 戻る</button>
+      <button onclick="joinBack()" class="text-sm mu px-2 py-1">← 戻る</button>
     </div>
     <div id="joinStep2" class="space-y-4">
       <div class="p-3 rounded-xl" style="background:#ffffff12;border:1px solid #ffffff33">
         <div class="text-xs mu">ROOM <span id="jRoomNo" class="num font-bold" style="color:var(--cy)"></span>　<span id="jMode" class="tag" style="color:var(--yl);margin-left:0"></span></div>
         <div id="jTitle" class="text-lg font-bold mt-1"></div>
+        <div id="jInfo" class="text-xs mu mt-1"></div>
       </div>
+      <p class="text-center font-bold text-base">このルームに入りますか？</p>
       <div id="jOrderBox" class="hidden">
         <label class="text-sm mu block mb-1">あなたは何番目に出題しますか？</label>
         <select id="joinOrderSel" onchange="pickOrder()" class="inp text-base"></select>
@@ -1309,10 +1382,13 @@ W.exportMatrixCSV=()=>{
       </div>
       <div id="jPassBox" class="hidden">
         <label class="text-sm mu block mb-1">パスワード</label>
-        <input type="password" id="joinRoomPass" placeholder="出題者から聞いたパスワード" class="inp">
+        <input type="password" id="joinRoomPass" placeholder="出題者から聞いたパスワード" onkeydown="if(event.key==='Enter')joinRoom()" class="inp">
       </div>
-      <button id="btnJoin" onclick="joinRoom()" class="btn sel w-full py-4 text-lg">入室する</button>
-      <button onclick="joinBack()" class="text-sm mu w-full">ルーム番号を入れ直す</button>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="joinBack()" class="btn ghost py-3.5 text-base">入らない</button>
+        <button id="btnJoin" onclick="joinRoom()" class="btn sel py-3.5 text-base">入る</button>
+      </div>
+      <p class="text-xs mu text-center leading-relaxed">ルームに入ると<a href="#" onclick="authScreen('authTerms');return false" class="underline">利用規約</a>に同意したものとみなします</p>
     </div>
   </div>
 
@@ -1345,7 +1421,10 @@ W.exportMatrixCSV=()=>{
     <button onclick="createRoom()" class="btn mg sel w-full py-4 text-lg">ルームを作成して開始</button>
     <p class="text-xs mu text-center" style="margin-top:6px">作成すると<a href="#" onclick="authScreen('authTerms');return false" class="underline">利用規約</a>に同意したものとみなします</p>
   </div>
-  <p class="credit text-center">produced by <b>yamaneko</b> ・ <a href="#" onclick="authScreen('authTerms');return false" class="underline">利用規約</a></p>
+  <div class="text-center space-y-1.5">
+    <p class="credit">produced by <b>yamaneko</b></p>
+    <p class="text-xs mu"><a href="#" onclick="authScreen('authTerms');return false" class="underline">利用規約</a>　・　<a href="https://forms.gle/XBi8YHeB9HMFTksG7" target="_blank" rel="noopener" class="underline">お問い合わせ</a></p>
+  </div>
 </div>
 
 <!-- メイン -->
