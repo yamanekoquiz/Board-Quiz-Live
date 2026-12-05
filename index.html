@@ -77,6 +77,11 @@ body.mp #mBtns .btn.ghost{padding-top:7px;padding-bottom:7px}
 /* ヘッダー：アイコン付きボタン */
 .hdx{display:inline-flex;align-items:center;gap:4px}
 .hdx svg{width:14px;height:14px;flex-shrink:0}
+.grip{flex-shrink:0;align-self:center;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--mu);cursor:grab;touch-action:none;border-radius:6px}
+.grip:hover{color:#fff;background:#ffffff14}
+.grip.lock,.grip.lock:hover{cursor:not-allowed;color:var(--mu);background:none}.grip svg{width:20px;height:20px}
+.ql.dragging{opacity:.85;border-color:var(--cy)!important;box-shadow:0 6px 18px #000a!important;cursor:grabbing}
+.ql.dragging .grip{cursor:grabbing;color:#fff}
 #btnSet svg{width:15px;height:15px}
 /* 参加者は企画名を2段目に（従来どおり）。出題者もスマホ幅では2段目 */
 body:not(.host) #displayEventTitle{order:9;flex-basis:100%;padding:0}
@@ -173,8 +178,12 @@ body.pv main{display:flex;flex-direction:column;overflow:hidden!important;paddin
 body.pv #playerView{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
 body.pv #playerView>*{margin:0!important;flex-shrink:0}
 body.pv #pCard{flex:1 1 0;min-height:150px}
-body.pv #pQText{flex:1 1 0;min-height:0}
+/* 問題文は6行まで。それ以上は問題文だけスクロールし、A.はそのすぐ下 */
+body.pv #pQText{flex:0 1 auto;min-height:0;max-height:calc(1.625em * 6)}
 body.pv .credit{padding-bottom:4px}
+/* 順位タブも、企画名との間隔を解答タブ（得点カード）と同じにする */
+#scoreboardView{margin-top:0!important}
+body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
 .off{opacity:.32;pointer-events:none;transition:opacity .2s}
 .tab{padding:7px 10px;white-space:nowrap;color:var(--mu);font-size:13px;font-weight:700;border-radius:7px}.tab.on{background:#fff;color:var(--nv)}
 .tabs{border:1px solid #ffffff33;border-radius:9px;padding:2px}
@@ -495,7 +504,7 @@ function bind(){
     if(me&&!isHost){
       $('myCurrentScore').innerHTML=one(me.score);
       $('stickyMyRank').textContent=(me.tie?'T':'')+me.rank+'位';
-      $('stickyMyScore').textContent=`${me.score} pts`;
+      $('stickyMyScore').textContent=`${me.score} pts`;$('stickyMyName').textContent=me.name||'あなた';
     }
     rankL=L;if(isHost)drawHostRank();
     $('scoreboardList').innerHTML=L.length?L.map(p=>`<div class="rk ${p.id===pid&&!isHost?'me':''}"><div class="flex items-center gap-3 min-w-0">
@@ -587,7 +596,15 @@ W.loadQ=i=>{const v=clampQ(i);$('hostQNum').value=v;loadQ(v-1)};
 const clampQ=v=>Math.min(999,Math.max(1,Math.floor(+v)||1));
 const stepQ=d=>{const v=clampQ((+$('hostQNum').value||1)+d);$('hostQNum').value=v;loadQ(v-1)};
 W.hostPrevQuestion=()=>stepQ(-1);W.hostNextQuestionManual=()=>stepQ(1);
-W.hostActionOpenCurrent=()=>set(ref(db,`${R()}/gameState`),{qNum:clampQ($('hostQNum').value),qText:$('hostQText').value,aText:$('hostAText').value,cText:$('hostCText').value,pointConfig:cfg,status:'answer'});
+/* 出題済みの問題番号（並べ替え禁止に使う）：この端末で表示した番号＋誰かが採点した番号 */
+const shownKey=()=>'quiz_shown_'+roomId;
+function shownSet(){
+  const s=new Set(JSON.parse(LS[shownKey()]||'[]'));
+  Object.values(players).forEach(p=>Object.keys(p.history||{}).forEach(k=>s.add(+k.slice(1))));
+  if(state&&state.status!=='standby')s.add(state.qNum);return s;
+}
+W.hostActionOpenCurrent=()=>{const s=shownSet();s.add(clampQ($('hostQNum').value));LS[shownKey()]=JSON.stringify([...s]);return W.hostOpenQ()};
+W.hostOpenQ=()=>set(ref(db,`${R()}/gameState`),{qNum:clampQ($('hostQNum').value),qText:$('hostQText').value,aText:$('hostAText').value,cText:$('hostCText').value,pointConfig:cfg,status:'answer'});
 W.hostActionCloseAndNext=async()=>{
   const res=await bonuses(state.qNum);
   await update(ref(db,`${R()}/gameState`),{status:'closed',result:res});
@@ -631,7 +648,7 @@ W.hostVoidCurrentQuestion=async()=>{
 W.hostResetScores=async()=>{
   if(!confirm('全員の得点をリセットしますか？（元に戻せません）'))return;const u={};
   Object.keys(players).forEach(id=>{u[`${R()}/players/${id}/score`]=0;u[`${R()}/players/${id}/history`]=null});
-  await update(ref(db),u);
+  await update(ref(db),u);delete LS[shownKey()];drawList();
 };
 const M_RULE='早押し+3/-2　起立+2/-1　通常+1/±0　少数・単独ボーナス有（+1・+2）';
 W.saveRule=async()=>{await set(ref(db,`${R()}/rule`),$('mRuleInp').value.trim());toast('ルールを更新しました')};
@@ -670,13 +687,49 @@ W.handleCSVUpload=e=>{
   };
   rd.readAsArrayBuffer(f);e.target.value='';
 };
-function drawList(){
-  const cur=(+$('hostQNum').value||1)-1,shown=state&&state.status!=='standby'?state.qNum-1:-1;
-  $('managerListItems').innerHTML=questions.length?questions.map((it,i)=>`<div id="ql_${i}" onclick="hostSelectQuestionByIndex(${i})" class="ql cursor-pointer p-2.5 border bg-[#0a0f22]" style="border-color:${i===cur?'var(--cy)':'#1c2b5a'};${i===cur?'box-shadow:0 0 0 1px var(--cy)':''}">
-    <div class="text-sm"><b class="num text-xs" style="color:${i===cur?'var(--cy)':'var(--mu)'}">Q${i+1}</b>${i===shown?'<span class="tag" style="color:var(--yl)">表示中</span>':''}<div class="font-bold leading-snug mt-0.5">${esc(it.q)}</div><div class="text-xs mt-0.5" style="color:var(--cy)">答: ${esc(it.a)}</div></div></div>`).join('')
+/* 「問題を編集」の入力を問題リストにも保存する */
+const saveQs=()=>{LS.quiz_questions=JSON.stringify(questions)};
+W.editQ=()=>{
+  const i=clampQ($('hostQNum').value)-1,q=$('hostQText').value,a=$('hostAText').value,c=$('hostCText').value;
+  if(questions[i]||q||a||c){while(questions.length<i)questions.push({q:'',a:'',c:''});questions[i]={q,a,c};saveQs();drawList(false)}
+  refreshReader();
+};
+let ordering=false;
+W.toggleOrder=()=>{ordering=!ordering;$('btnOrder').textContent=ordering?'✓ 完了':'⇅ 順番を編集';$('btnOrder').classList.toggle('sel',ordering);drawList()};
+function drawList(scroll=true){
+  if($('managerListItems').querySelector('.dragging'))return;
+  const cur=(+$('hostQNum').value||1)-1,shown=state&&state.status!=='standby'?state.qNum-1:-1,done=ordering?shownSet():new Set();
+  $('btnOrder').classList.toggle('hidden',questions.length<2&&!ordering);
+  $('managerListItems').innerHTML=questions.length?questions.map((it,i)=>{const lk=done.has(i+1);return `<div id="ql_${i}" data-i="${i}" ${lk?'data-lock="1"':''} ${ordering?'':`onclick="hostSelectQuestionByIndex(${i})"`} class="ql ${ordering?'':'cursor-pointer'} ${lk?'opacity-50':''} p-2.5 border bg-[#0a0f22] flex items-start gap-2" style="border-color:${i===cur?'var(--cy)':'#1c2b5a'};${i===cur?'box-shadow:0 0 0 1px var(--cy)':''}">
+    <div class="text-sm flex-1 min-w-0"><b class="num text-xs" style="color:${i===cur?'var(--cy)':'var(--mu)'}">Q${i+1}</b>${i===shown?'<span class="tag" style="color:var(--yl)">表示中</span>':lk?'<span class="tag mu">出題済</span>':''}<div class="font-bold leading-snug mt-0.5 ${ordering?'truncate':''}">${esc(it.q)||'<span class="mu">（未入力）</span>'}</div><div class="text-xs mt-0.5 ${ordering?'truncate':''}" style="color:var(--cy)">答: ${esc(it.a)}</div></div>
+    ${!ordering?'':lk?'<div class="grip lock" title="出題済みの問題は動かせません"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg></div>':'<div class="grip" onpointerdown="gripDown(event)" title="ドラッグで並べ替え"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 10h12M4 14h12"/></svg></div>'}</div>`}).join('')
     :'<p class="text-sm mu text-center py-6 leading-relaxed">CSVを読み込むと、ここに問題が並びます。<br>クリックで「次に出す問題」にセットできます。</p>';
-  if(matchMedia('(min-width:1024px)').matches)$('ql_'+cur)?.scrollIntoView({block:'nearest'});
+  if(scroll&&!ordering&&matchMedia('(min-width:1024px)').matches)$('ql_'+cur)?.scrollIntoView({block:'nearest'});
 }
+/* 三本線をつかんで上下にドラッグ（マウス・タッチ共通） */
+W.gripDown=e=>{
+  e.preventDefault();const g=e.currentTarget,el=g.closest('.ql'),box=$('managerListItems');
+  el.classList.add('dragging');/* 要素をDOM内で動かすとpointer captureが外れるので、windowで受ける */
+  const mv=ev=>{
+    const y=ev.clientY,r=box.getBoundingClientRect();
+    if(y<r.top+30)box.scrollTop-=8;else if(y>r.bottom-30)box.scrollTop+=8;
+    const sib=[...box.querySelectorAll('.ql:not(.dragging):not([data-lock])')].find(s=>{const b=s.getBoundingClientRect();return y<b.top+b.height/2});
+    sib?box.insertBefore(el,sib):box.appendChild(el);
+  };
+  const up=()=>{
+    W.removeEventListener('pointermove',mv);W.removeEventListener('pointerup',up);W.removeEventListener('pointercancel',up);
+    el.classList.remove('dragging');
+    /* 出題済みは元の位置のまま。動かせる問題だけを、動かせる枠に順に詰める */
+    const free=[...box.querySelectorAll('.ql:not([data-lock])')].map(s=>+s.dataset.i),slots=[...free].sort((a,b)=>a-b);
+    const order=questions.map((_,k)=>k);slots.forEach((s,k)=>order[s]=free[k]);
+    if(order.some((v,k)=>v!==k)){
+      const cur=(+$('hostQNum').value||1)-1;questions=order.map(k=>questions[k]);saveQs();
+      const ni=order.indexOf(cur);if(ni>=0)$('hostQNum').value=ni+1;
+    }
+    refreshReader();drawList();
+  };
+  W.addEventListener('pointermove',mv);W.addEventListener('pointerup',up);W.addEventListener('pointercancel',up);
+};
 W.hostSelectQuestionByIndex=i=>{if(!questions[i])return;$('hostQNum').value=i+1;loadQ(i);W.closeSettingsModal()};
 W.openSettingsModal=()=>{$('settingsModal').classList.remove('hidden')};
 W.closeSettingsModal=()=>$('settingsModal').classList.add('hidden');
@@ -989,7 +1042,7 @@ W.exportMatrixCSV=()=>{
   <header id="appHeader" class="z-40 px-3.5 py-2.5">
     <!-- 1段：退出｜企画名｜ルーム番号｜招待リンク｜設定（参加者・スマホでは企画名を2段目に） -->
     <div id="hdRow" class="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
-      <button onclick="leaveRoom()" class="hdx text-xs mu px-2 py-1 border border-[#1e3066] whitespace-nowrap shrink-0" title="ルームから退出">
+      <button onclick="leaveRoom()" class="hdx btn sm !px-2.5 whitespace-nowrap shrink-0" title="ルームから退出">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3.5M7.5 4 3.5 8l4 4"/></svg>退出</button>
       <div id="displayEventTitle" class="text-lg sm:text-xl font-black truncate min-w-0 flex-1 leading-snug px-1" style="color:#fff">ボードクイズ企画</div>
       <span id="badge" class="num text-sm font-bold px-2 py-1 whitespace-nowrap shrink-0" style="border:1px solid var(--ln);color:var(--cy)">ROOM ----</span>
@@ -1061,7 +1114,7 @@ W.exportMatrixCSV=()=>{
       <div id="hvList" class="pn flex flex-col gap-2 order-4 lg:order-none">
         <div class="flex justify-between items-center gap-2">
           <b class="hd text-sm">問題リスト</b>
-          <label class="btn sm cursor-pointer" title="列: 問題,正解,解説（先頭に番号列があってもOK）">CSVを読み込む<input type="file" accept=".csv" onchange="handleCSVUpload(event)" class="hidden"></label>
+          <span class="flex gap-1.5 whitespace-nowrap"><button id="btnOrder" onclick="toggleOrder()" class="btn ghost sm">⇅ 順番を編集</button><label class="btn sm cursor-pointer" title="列: 問題,正解,解説（先頭に番号列があってもOK）">CSVを読み込む<input type="file" accept=".csv" onchange="handleCSVUpload(event)" class="hidden"></label></span>
         </div>
         <div id="managerListItems" class="space-y-1.5 overflow-y-auto max-h-72"></div>
       </div>
@@ -1155,7 +1208,7 @@ W.exportMatrixCSV=()=>{
   </main>
 
   <div id="stickyMyBar" class="hidden px-4 py-3 flex justify-between items-center z-50" style="background:#001e62f7;border-top:3px solid var(--rd)">
-    <div class="flex items-center gap-3"><span id="stickyMyRank" class="num text-xl font-black" style="color:var(--yl)">--位</span><span class="text-sm font-bold">あなた</span></div>
+    <div class="flex items-center gap-3 min-w-0"><span id="stickyMyRank" class="num text-xl font-black shrink-0" style="color:var(--yl)">--位</span><span id="stickyMyName" class="text-sm font-bold truncate">あなた</span></div>
     <span id="stickyMyScore" class="hd text-2xl font-black">0 pts</span>
   </div>
 </div>
@@ -1166,8 +1219,8 @@ W.exportMatrixCSV=()=>{
     <div class="flex justify-between items-center"><b class="hd text-sm">問題を編集</b><button onclick="closeModal('editModal')" class="text-2xl mu px-2">&times;</button></div>
     <p class="text-xs mu">入力した内容はすぐ問読みカードに反映されます。「1. この問題を表示」を押すまで参加者には見えません。</p>
     <div class="flex items-center gap-2 text-sm"><span class="mu">問題番号 Q</span><input type="number" id="hostQNum" value="1" min="1" max="999" oninput="if(this.value.length>3)this.value=this.value.slice(0,3)" onchange="loadQ(this.value)" class="inp !w-16 text-center !py-1 num font-bold"></div>
-    <textarea id="hostQText" rows="3" placeholder="問題文" oninput="refreshReader()" class="inp"></textarea>
-    <div class="grid grid-cols-2 gap-1.5"><input id="hostAText" placeholder="正解" oninput="refreshReader()" class="inp"><input id="hostCText" placeholder="解説（任意）" oninput="refreshReader()" class="inp"></div>
+    <textarea id="hostQText" rows="3" placeholder="問題文" oninput="editQ()" class="inp"></textarea>
+    <div class="grid grid-cols-2 gap-1.5"><input id="hostAText" placeholder="正解" oninput="editQ()" class="inp"><input id="hostCText" placeholder="解説（任意）" oninput="editQ()" class="inp"></div>
     <button onclick="closeModal('editModal')" class="btn sel w-full">OK</button>
   </div>
 </div>
