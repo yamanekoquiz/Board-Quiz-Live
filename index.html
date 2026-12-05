@@ -116,6 +116,7 @@ body.gmp #mGm>div:first-child{flex:1;min-width:0;justify-content:flex-start}
 body.gmp #mGm>div:first-child>span,body.gmp #mGmHint,body.gmp #mGmSeatTxt{display:none}
 body.gmp #mGm>div:last-child{border:0;padding:0}
 body.gmp #mGmBtns{flex-wrap:wrap}
+body.host .delMe,body.gmp .delMe{display:none}
 /* 1台参加のスマホ：ヘッダーを1段に収めるため、招待・設定はアイコンだけ */
 @media (max-width:640px){body.gmp .ivs,body.gmp #btnSet .hdl{display:none}body.gmp #btnInvite::before{content:'🔗'}body.gmp #btnSet{margin-left:0}body.gmp #badge>span{display:none}body.gmp #tabsMochi .tab{padding:6px 8px}}
 body:not(.host) main:has(>#mochiView:not(.hidden)){padding-top:10px}
@@ -234,6 +235,11 @@ body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
 .hwq dt{font-weight:800;margin-top:9px;font-size:.84rem}
 .hwq dt::before{content:'Q. ';color:var(--yl)}
 .hwq dd{color:var(--mu);font-size:.8rem;margin-top:1px}
+.hwk{margin-top:4px;font-size:.8rem}
+.hwk dt{font-weight:800;margin-top:8px;padding-left:7px;border-left:3px solid #4ee59a;line-height:1.2}
+.hwk dd{color:var(--mu);padding-left:10px;margin-top:2px}
+.hwl{margin-top:6px;font-size:.8rem}
+.hwl li{margin-left:1.1em;list-style:disc;margin-top:3px}
 .glitch{animation:gl .35s steps(2) 1}
 @keyframes gl{0%{transform:translateX(-4px);text-shadow:2px 0 var(--mg),-2px 0 var(--cy)}50%{transform:translateX(4px)}100%{transform:none}}
 @keyframes bonusPop{0%{transform:scale(.8) translateY(20px);opacity:0}15%{transform:scale(1.05);opacity:1}25%,85%{transform:scale(1);opacity:1}100%{transform:scale(.9) translateY(-20px);opacity:0}}
@@ -406,8 +412,8 @@ W.createRoom=async()=>{
     }else await set(ref(db,`rooms/${id}`),{pass:pass||'',title,createdAt:now,lastActive:now,gameState:{status:'standby',qNum:1,qText:'',aText:'',cText:'',pointConfig:{...DEF}}});
     /* 新しいルームは問題リストも空から（前のルームの問題を持ち越さない） */
     /* 旧版の共通保存は前回のルームの分として移してから消す */
-    if(LS.quiz_questions&&LS.quiz_host_last&&!LS[QK(LS.quiz_host_last)])LS[QK(LS.quiz_host_last)]=LS.quiz_questions;
-    LS.removeItem('quiz_questions');LS.removeItem(QK(id));LS.removeItem('quiz_shown_'+id);
+    /* 前のルームの問題リストはこの端末から消す（共用PCに問題が残らないように） */
+    Object.keys(localStorage).concat(Object.keys(LS)).forEach(k=>{if(/^quiz_(q|shown)_\d+$/.test(k)||k==='quiz_questions'){try{LS.removeItem(k)}catch(e){}}});
     mode=newMode;roomId=id;isHost=true;LS.quiz_mode=mode;LS.quiz_host_mode=mode;LS.quiz_room_id=id;LS.quiz_is_host='true';LS.quiz_host_last=id;
     LS.quiz_room_ts=LS.quiz_host_ts=now;enter();
   }catch(e){console.error(e);alert('ルームを作成できませんでした\n'+(e.code||'')+' '+(e.message||e))}
@@ -568,8 +574,30 @@ W.setTab=t=>{
 
 /* 使っている最中にルームが消えたら（時間切れの自動削除など）トップに戻す */
 let gone=false;
-function roomGone(){if(gone)return;gone=true;['quiz_room_id','quiz_is_host','quiz_order','quiz_room_ts'].forEach(k=>LS.removeItem(k));
-  alert('このルームは終了しました（作成から24時間、または誰もいない状態が3時間続くと自動で削除されます）');location.href=location.pathname}
+function roomGone(){if(gone)return;gone=true;['quiz_room_id','quiz_is_host','quiz_order','quiz_room_ts','quiz_last_room'].forEach(k=>LS.removeItem(k));
+  alert('このルームは終了しました（主催者が削除したか、時間切れで自動削除されました）');location.href=location.pathname}
+const leaveClean=()=>{['quiz_room_id','quiz_is_host','quiz_order','quiz_room_ts','quiz_last_room'].forEach(k=>LS.removeItem(k));location.href=location.pathname};
+/* 主催者：ルームをすぐに完全削除（参加者の名前・得点・表示した問題）。この端末に保存した問題リストも消す */
+W.deleteRoom=async()=>{
+  if(!confirm('このルームを完全に削除しますか？\n\n参加者の名前・得点・表示した問題がすべて消え、元に戻せません。\n参加者の画面もトップに戻ります。'))return;
+  gone=true;
+  try{await update(ref(db),{[R()]:null})}catch(e){gone=false;return alert('削除できませんでした。通信状況を確認してください')}
+  [QK(roomId),'quiz_shown_'+roomId,'quiz_gm_seat'].forEach(k=>LS.removeItem(k));
+  if(LS.quiz_host_last===roomId)['quiz_host_last','quiz_host_ts'].forEach(k=>LS.removeItem(k));
+  alert('ルームを削除しました');leaveClean();
+};
+/* 参加者：自分の名前と得点をルームから消して退出 */
+W.deleteMe=async()=>{
+  const mo=mode==='mochi';
+  if(!confirm(mo?'このルームから自分の名前を削除して退出しますか？\n\n得点は「No.'+myOrder+'」として残ります（ほかの人の順位や得点表が変わらないように）。元に戻せません。'
+    :'このルームから自分の名前と得点を削除して退出しますか？\n\n元に戻せません。'))return;
+  gone=true;
+  try{
+    if(mo){if(myOrder)await update(ref(db,`${R()}/players/p_${myOrder}`),{name:'No.'+myOrder,claimedBy:null})}
+    else if(pid)await set(ref(db,`${R()}/players/${pid}`),null);
+  }catch(e){gone=false;return alert('削除できませんでした。通信状況を確認してください')}
+  leaveClean();
+};
 /* ---------- Firebase 購読 ---------- */
 function bind(){
   /* ルームが消えた／同じ番号で別の新しいルームに変わっていたら、トップ画面に戻す */
@@ -808,7 +836,7 @@ function drawSteppers(){
   $('stepWrap').innerHTML=`<div class="space-y-2"><b class="hd text-sm">参加者に出すボタン</b>
     <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-sm"><label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${cfg.use_fast?'checked':''} onchange="toggleUse('use_fast',this.checked)">早押し</label>
     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${cfg.use_stand?'checked':''} onchange="toggleUse('use_stand',this.checked)">起立</label></div>
-    <p class="text-xs mu">チェックを外すと、参加者の画面からその正解・誤答ボタンが消えます</p></div>`+GROUPS.map(([g,rows],i)=>`<div class="space-y-2.5 pt-2.5 border-t border-[#1c2b5a]">
+    <p class="text-xs mu">チェックを外すと、参加者の画面からその正解・誤答ボタンが消えます。点数は正解・ボーナスが0〜10、誤答が−10〜0の範囲で設定できます</p></div>`+GROUPS.map(([g,rows],i)=>`<div class="space-y-2.5 pt-2.5 border-t border-[#1c2b5a]">
     <div class="flex justify-between items-center"><b class="hd text-sm">${g}</b>${i===2?`<label class="text-sm mu flex items-center gap-1.5"><input type="checkbox" ${cfg.enable_bonus?'checked':''} onchange="toggleBonus(this.checked)">有効</label>`:''}</div>
     <div id="${i===2?'bonusBox':'g'+i}" class="space-y-2.5 ${i===2&&!cfg.enable_bonus?'opacity-40':''}">${rows.map(([k,l])=>`<div class="flex justify-between items-center text-sm ${off(k)?'opacity-40':''}"><span>${l}</span>
     <div class="flex items-center gap-2"><button class="btn sm" onclick="stepValue('${k}',-1)">−</button><b id="v_${k}" class="num text-lg w-10 text-center">${cfg[k]}</b><button class="btn sm" onclick="stepValue('${k}',1)">＋</button></div></div>`).join('')}</div></div>`).join('');
@@ -856,7 +884,7 @@ function drawList(scroll=true){
   $('managerListItems').innerHTML=questions.length?questions.map((it,i)=>{const lk=done.has(i+1);return `<div id="ql_${i}" data-i="${i}" ${lk?'data-lock="1"':''} ${ordering?'':`onclick="hostSelectQuestionByIndex(${i})"`} class="ql ${ordering?'':'cursor-pointer'} ${lk?'opacity-50':''} p-2.5 border bg-[#0a0f22] flex items-start gap-2" style="border-color:${i===cur?'var(--cy)':'#1c2b5a'};${i===cur?'box-shadow:0 0 0 1px var(--cy)':''}">
     <div class="text-sm flex-1 min-w-0"><b class="num text-xs" style="color:${i===cur?'var(--cy)':'var(--mu)'}">Q${i+1}</b>${i===shown?'<span class="tag" style="color:var(--yl)">表示中</span>':lk?'<span class="tag mu">出題済</span>':''}<div class="font-bold leading-snug mt-0.5 ${ordering?'truncate':''}">${esc(it.q)||'<span class="mu">（未入力）</span>'}</div><div class="text-xs mt-0.5 ${ordering?'truncate':''}" style="color:var(--cy)">答: ${esc(it.a)}</div></div>
     ${!ordering?'':lk?'<div class="grip lock" title="出題済みの問題は動かせません"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg></div>':'<div class="grip" onpointerdown="gripDown(event)" title="ドラッグで並べ替え"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 10h12M4 14h12"/></svg></div>'}</div>`}).join('')
-    :'<p class="text-sm mu text-center py-6 leading-relaxed">CSVを読み込むと、ここに問題が並びます。<br>クリックで「次に出す問題」にセットできます。</p>';
+    :'<p class="text-sm mu text-center py-6 leading-relaxed">CSVを読み込むと、ここに問題が並びます。<br>クリックで「次に出す問題」にセットできます。<br><span class="text-xs">CSVの列：問題,正解,解説（解説は省略可・999問まで）</span></p>';
   if(scroll&&!ordering&&matchMedia('(min-width:1024px)').matches)$('ql_'+cur)?.scrollIntoView({block:'nearest'});
 }
 /* 三本線をつかんで上下にドラッグ（マウス・タッチ共通） */
@@ -1188,11 +1216,34 @@ W.exportMatrixCSV=()=>{
           </ol>
         </div>
 
+        <div class="hw"><b class="hwt" style="color:#4ee59a">■ 決まりごと</b>
+          <dl class="hwk">
+            <dt>ニックネーム・企画名</dt><dd>全角12文字（半角24文字）まで</dd>
+            <dt>ルーム番号</dt><dd>4桁の数字（作成時に自動で決まります）。パスワードは任意</dd>
+            <dt>問題数</dt><dd>ボードクイズは999問まで</dd>
+            <dt>CSV</dt><dd>1行に「問題,正解,解説」（解説は省略可）。先頭に番号の列や見出し行があっても読み込めます。Excelで保存したCSVもOK</dd>
+            <dt>点数</dt><dd>正解・ボーナスは0〜10、誤答は−10〜0</dd>
+            <dt>持ち寄りの人数</dt><dd>2〜99人（人数＝セット数）。1つの番号には1台の端末だけ入れます</dd>
+            <dt>おすすめ環境</dt><dd>出題者・GMはパソコン、参加者はスマホ（ChromeやSafariなど最新のブラウザ）</dd>
+          </dl>
+        </div>
+
+        <div class="hw"><b class="hwt" style="color:var(--cy)">■ データの扱い</b>
+          <ul class="hwl mu">
+            <li>ルームに保存されるのは、ニックネーム・得点・表示した問題だけです。メールアドレスなどの登録はありません</li>
+            <li>読み込んだ問題リストは主催者の端末の中だけに保存され、参加者には「表示した問題」だけが届きます</li>
+            <li>ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除されます</li>
+            <li>主催者は［設定］の「このルームを削除する」で、すぐに削除できます</li>
+            <li>参加者は「順位」（持ち寄りは「累計」）タブのいちばん下から、自分の名前を削除して退出できます</li>
+          </ul>
+        </div>
+
         <div class="hw"><b class="hwt" style="color:var(--yl)">■ よくある質問</b>
           <dl class="hwq">
             <dt>画面を閉じてしまった</dt><dd>同じ端末・同じブラウザで開き直すと、そのままルームに戻れます。得点も残っています。</dd>
             <dt>LINEで開くと前の画面が出る</dt><dd>招待リンクから開けば、その招待先のルームが優先されます。</dd>
-            <dt>ルームはいつまで使える？</dt><dd>作成から24時間、または誰もいない状態が3時間続くと自動で削除されます。</dd>
+            <dt>間違えて退出した</dt><dd>トップ画面のルーム番号に前回のルームが入っているので、そのまま「ルームに参加」で戻れます。</dd>
+            <dt>持ち寄りでスマホを替えたい</dt><dd>GMに［設定］→ ルール・参加者 の「入室中の端末」から解除してもらい、新しいスマホで同じ番号を選んでください。</dd>
             <dt>電波が悪い</dt><dd>通信が切れると画面上に赤い表示が出ます。つながると自動で反映されます。</dd>
             <dt>名前を変えたい</dt><dd>いったん退出して、新しい名前で同じルームに入り直してください（得点は残ります）。</dd>
           </dl>
@@ -1247,7 +1298,7 @@ W.exportMatrixCSV=()=>{
       <input type="text" id="createEventTitle" oninput="clip12in(this)" placeholder="例: 合宿2R ボードクイズ" class="inp">
     </div>
     <div id="createSizeBox" class="hidden">
-      <label class="text-sm mu block mb-1">参加人数（＝セット数・あとで設定から変更可）</label>
+      <label class="text-sm mu block mb-1">参加人数（2〜99人＝セット数・あとで変更可）</label>
       <input type="text" id="createSize" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="例: 20" oninput="this.value=this.value.replace(/\D/g,'').slice(0,2)" class="inp num text-xl font-bold">
     </div>
     <div>
@@ -1327,6 +1378,7 @@ W.exportMatrixCSV=()=>{
       <div class="pn !p-0">
         <div class="px-4 py-3 border-b border-[#1e3066]"><b class="hd text-base">RANKING</b></div>
         <div id="scoreboardList"></div>
+        <div class="delMe text-center py-3"><button onclick="deleteMe()" class="text-xs mu underline">自分の名前と得点を削除して退出</button></div>
       </div>
     </div>
 
@@ -1430,6 +1482,7 @@ W.exportMatrixCSV=()=>{
         </div>
         <div id="mTotNote" class="px-4 pt-2 text-[11px] mu hidden">点数の右の ▲▼ は前のセットからの順位変動</div>
         <div id="mTotList"></div>
+        <div class="delMe text-center py-3"><button onclick="deleteMe()" class="text-xs mu underline">自分の名前を削除して退出</button></div>
       </div>
     </div>
   </main>
@@ -1519,11 +1572,13 @@ W.exportMatrixCSV=()=>{
           <b>入室中の端末</b><span class="mu text-xs block leading-relaxed">1つの番号には1台の端末しか入れません。スマホを変えた・番号を間違えた人がいたら解除してください。</span>
           <div id="claimList" class="space-y-1 max-h-48 overflow-y-auto"></div>
         </div>
+        <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]"><b>ルームを削除</b><span class="mu text-xs block leading-relaxed">終わったらすぐ削除できます。参加者の名前・得点がすべて消えます（何もしなくても24時間で自動削除）。</span><button onclick="deleteRoom()" class="btn mg sm w-full">このルームを削除する</button></div>
       </div>
       <div id="settingsTab-questions" class="hidden space-y-3.5">
         <div class="space-y-1.5"><b>企画名・ラウンド名</b><div class="flex gap-1.5"><input id="settingsEventTitle" oninput="clip12in(this)" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
         <p class="mu text-xs leading-relaxed">問題の読み込み・手入力は、出題画面の「問題リスト」「問題を編集」から行えます。</p>
         <div class="pt-2.5 border-t border-[#1e3066]"><button onclick="hostResetScores()" class="btn mg sm w-full">全員の得点をリセット</button></div>
+        <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]"><b>ルームを削除</b><span class="mu text-xs block leading-relaxed">終わったらすぐ削除できます。参加者の名前・得点・表示した問題と、この端末の問題リストが消えます（何もしなくても24時間で自動削除）。</span><button onclick="deleteRoom()" class="btn mg sm w-full">このルームを削除する</button></div>
         <div class="space-y-2 pt-2.5 border-t border-[#1e3066]">
           <b>テスト用Bot</b><span class="mu text-xs block leading-relaxed">本番前の動作確認用のダミー参加者（5人）です。本番の前に削除してください。</span>
           <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="chkAutoBotSubmit" checked>問題を表示したらBotが自動で採点する</label>
