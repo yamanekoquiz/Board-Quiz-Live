@@ -102,6 +102,7 @@ body.mp main{padding-top:10px!important}
 #mochiView{margin-top:0!important} /* 赤線→RULE と RULE→SET を同じ10pxに */
 body:not(.host):not(.mp) #mochiView>:not(.hidden)~*{margin-top:10px!important}
 body:not(.host):has(#mochiView:not(.hidden)) #appHeader{padding-bottom:6px}
+@media (max-width:1023px){body.host #mochiView>:not(.hidden)~*{margin-top:12px!important}body.host #mPlay>*+*{margin-top:12px!important}}
 /* SET n / m の n を大きく */
 .setN{font-size:1.45em;line-height:1;margin:0 1px}
 /* ランキングの見出しはスクロールしても上に固定 */
@@ -219,7 +220,11 @@ body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
   body.host #mochiView .rk{padding:7px 12px}
   body.host #tabsQuiz,body.host #tabsMochi{display:none!important}
   body.host #playerView,body.host #scoreboardView{display:none!important}
-  body.hq #hostView{display:grid!important;grid-template-columns:300px minmax(0,1fr) 280px;gap:16px;flex:1 1 0;min-height:0}
+  body.hq #hostView{display:grid!important;grid-template-columns:300px minmax(0,1fr) 280px;gap:12px;flex:1 1 0;min-height:0}
+  /* 主催者画面：パネル同士の間隔は、いちばん狭い「表示／締め切りボタンの間（12px）」に統一 */
+  body.host main{padding:12px!important}
+  body.host main>*{margin-top:0!important}
+  body.hq #hvMain{gap:12px}
   body.host #hostView>*{margin:0!important;min-height:0;overflow-y:auto}
   body.host #hvList{overflow:hidden!important}
   body.host #managerListItems{flex:1 1 0;min-height:0;max-height:none}
@@ -229,7 +234,7 @@ body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
   body.hq #readerCard{flex:0 1 auto;min-height:0}
   body.hq #readerBody{overflow-y:auto;padding-right:4px}
   body.host #hostRankList{flex:1 1 0;min-height:0;overflow-y:auto;max-height:none}
-  body.host #mochiView:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"rule rule" "head gm" "play total";gap:16px;flex:1 1 0;min-height:0}
+  body.host #mochiView:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"rule rule" "head gm" "play total";gap:12px;flex:1 1 0;min-height:0}
   body.host #mochiView>*{margin:0!important;min-height:0}
   body.host #mRule{grid-area:rule}
   body.host #mHead{grid-area:head}
@@ -293,7 +298,10 @@ const GROUPS=[['正解',[['norm_win','通常正解'],['fast_win','早押し正�
 
 let roomId=LS.quiz_room_id||null,pid=LS.quiz_player_id||null,isHost=LS.quiz_is_host==='true',mode=LS.quiz_mode||'quiz',myOrder=+LS.quiz_order||0,newMode='quiz',jr=null;
 const R=()=>`${mode==='mochi'?'motiyori_rooms':'rooms'}/${roomId}`;
-let questions=JSON.parse(LS.quiz_questions||'[]'),players={},state=null,cfg={...DEF},botT=[],hostInit=false,rankL=[],bnT=0;
+/* 問題リストはルームごとに保存（別のルームを作っても混ざらない） */
+const QK=id=>'quiz_q_'+id;
+const loadQs=()=>{try{return JSON.parse(LS[QK(roomId)]||(roomId&&roomId===LS.quiz_host_last&&LS.quiz_questions)||'[]')}catch(e){return []}};
+let questions=[],players={},state=null,cfg={...DEF},botT=[],hostInit=false,rankL=[],bnT=0;
 const SHORT={fast_win:'早押〇',stand_win:'起立〇',norm_win:'通常〇',fast_lose:'早押✕',stand_lose:'起立✕',norm_lose:'通常✕',void:'無効'};
 
 /* ---------- 初期画面ナビゲーション ---------- */
@@ -320,23 +328,37 @@ W.addEventListener('DOMContentLoaded',()=>{
 
 /* ---------- ルーム作成 ---------- */
 W.pickMode=m=>{newMode=m;$('mdQuiz').classList.toggle('sel',m==='quiz');$('mdMochi').classList.toggle('sel',m==='mochi');$('createSizeBox').classList.toggle('hidden',m!=='mochi')};
+/* 作成から7日たったルームは番号を再利用する（4桁は9000通りしかないので、使い捨てのルームで埋まらないように） */
+const ROOM_TTL=7*864e5;
+let crBusy=false;
 W.createRoom=async()=>{
+  if(crBusy)return;crBusy=true;
   try{
-    let id,ex;
+    let id,ex,tries=0;
+    const live=async p=>{const s=await get(ref(db,p+'/createdAt'));return s.exists()&&Date.now()-(+s.val()||0)<ROOM_TTL};
     do{id=String(1000+Math.floor(Math.random()*9000));ex=false;
-      try{ex=(await get(ref(db,`rooms/${id}`))).exists()||(await get(ref(db,`motiyori_rooms/${id}`))).exists()}catch(e){console.warn(e)}}while(ex);
+      try{ex=(await live(`rooms/${id}`))||(await live(`motiyori_rooms/${id}`))}catch(e){console.warn(e)}}while(ex&&++tries<50);
+    if(ex)throw new Error('空いているルーム番号が見つかりませんでした');
+    /* 古いルームが残っていれば消してから作る（同じ番号で別モードの古いルームに入ってしまわないように） */
+    await update(ref(db),{[`rooms/${id}`]:null,[`motiyori_rooms/${id}`]:null}).catch(e=>console.warn(e));
     let pass=$('createRoomPass').value.trim();try{pass=await hash(pass)}catch(e){}
-    const mo=newMode==='mochi',title=clip12($('createEventTitle').value.trim())||(mo?'持ち寄りボード':'ボードクイズ企画');
+    const mo=newMode==='mochi',title=clip12($('createEventTitle').value.trim())||(mo?'持ち寄りボード':'ボードクイズ企画'),now=Date.now();
     if(mo){
       const n=+$('createSize').value,pl={};
       if(!(n>=2&&n<=99)){alert('参加人数（2〜99人）を入力してください');$('createSize').focus();return}
       for(let i=1;i<=n;i++)pl['p_'+i]={name:'No.'+i,order:i,totalPlus:0,totalMinus:0,score:0,currentPlus:0,currentMinus:0};
-      await set(ref(db,`motiyori_rooms/${id}`),{pass:pass||'',title,createdAt:Date.now(),gameState:{currentSet:1,status:'standby'},players:pl});
-    }else await set(ref(db,`rooms/${id}`),{pass:pass||'',title,createdAt:Date.now(),gameState:{status:'standby',qNum:1,qText:'',aText:'',cText:'',pointConfig:{...DEF}}});
-    mode=newMode;roomId=id;isHost=true;LS.quiz_mode=mode;LS.quiz_host_mode=mode;LS.quiz_room_id=id;LS.quiz_is_host='true';LS.quiz_host_last=id;enter();
+      await set(ref(db,`motiyori_rooms/${id}`),{pass:pass||'',title,createdAt:now,gameState:{currentSet:1,status:'standby'},players:pl});
+    }else await set(ref(db,`rooms/${id}`),{pass:pass||'',title,createdAt:now,gameState:{status:'standby',qNum:1,qText:'',aText:'',cText:'',pointConfig:{...DEF}}});
+    /* 新しいルームは問題リストも空から（前のルームの問題を持ち越さない） */
+    /* 旧版の共通保存は前回のルームの分として移してから消す */
+    if(LS.quiz_questions&&LS.quiz_host_last&&!LS[QK(LS.quiz_host_last)])LS[QK(LS.quiz_host_last)]=LS.quiz_questions;
+    LS.removeItem('quiz_questions');LS.removeItem(QK(id));LS.removeItem('quiz_shown_'+id);
+    mode=newMode;roomId=id;isHost=true;LS.quiz_mode=mode;LS.quiz_host_mode=mode;LS.quiz_room_id=id;LS.quiz_is_host='true';LS.quiz_host_last=id;
+    LS.quiz_room_ts=LS.quiz_host_ts=now;enter();
   }catch(e){console.error(e);alert('ルームを作成できませんでした\n'+(e.code||'')+' '+(e.message||e))}
+  finally{crBusy=false}
 };
-W.resumeHost=()=>{roomId=LS.quiz_host_last;mode=LS.quiz_host_mode||'quiz';isHost=true;LS.quiz_mode=mode;LS.quiz_room_id=roomId;LS.quiz_is_host='true';enter()};
+W.resumeHost=()=>{roomId=LS.quiz_host_last;mode=LS.quiz_host_mode||'quiz';isHost=true;LS.quiz_mode=mode;LS.quiz_room_id=roomId;LS.quiz_is_host='true';LS.quiz_room_ts=LS.quiz_host_ts||'';enter()};
 
 /* ---------- 参加（①ルーム番号 → ②ルームに合わせた入力欄） ---------- */
 W.joinBack=()=>{jr=null;W.authScreen('authMenu');setTimeout(()=>$('joinRoomId').focus(),50)};
@@ -394,7 +416,9 @@ W.pickOrder=()=>{
   /* 名簿の名前が未登録（No.〇）なら、保存済みの名前を入れておく */
   const n=$('joinPlayerName');if(!named&&!n.value)n.value=HANDLE();
 };
-W.joinRoom=async()=>{
+let jnBusy=false;
+W.joinRoom=async()=>{if(jnBusy)return;jnBusy=true;try{await doJoin()}catch(e){console.error(e);alert('入室できませんでした。電波の良い場所でもう一度お試しください')}finally{jnBusy=false}};
+async function doJoin(){
   if(!jr)return;const {id,md,v}=jr;let name=clip12($('joinPlayerName').value.trim());
   if(v.pass&&v.pass!==await hash($('joinRoomPass').value.trim()))return alert('パスワードが違います');
   if(md==='mochi'){
@@ -417,7 +441,7 @@ W.joinRoom=async()=>{
     await (ex?update:set)(ref(db,`rooms/${id}/players/${pid}`),ex?{name}:{name,score:0});
   }
   if(name)try{localStorage.quiz_handle=name}catch(e){}
-  mode=md;roomId=id;isHost=false;LS.quiz_mode=md;LS.quiz_room_id=id;LS.quiz_is_host='false';enter();
+  mode=md;roomId=id;isHost=false;LS.quiz_mode=md;LS.quiz_room_id=id;LS.quiz_is_host='false';LS.quiz_room_ts=v.createdAt||'';enter();
 };
 W.leaveRoom=async()=>{
   const mo=mode==='mochi';
@@ -457,7 +481,7 @@ W.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('mxModal').classList
 spinify();
 
 function enter(){
-  const mo=mode==='mochi';
+  const mo=mode==='mochi';questions=loadQs();
   document.body.classList.toggle('host',isHost);document.body.classList.toggle('hq',isHost&&!mo);
   $('authView').classList.add('hidden');$('mainAppView').classList.remove('hidden');
   $('badge').innerHTML=`<span class="text-[10px] mu mr-1">ROOM</span>${esc(roomId)}`;$('badge').title=isHost?'参加者にこの番号を伝えてください':'';
@@ -479,7 +503,16 @@ W.setTab=t=>{
 
 /* ---------- Firebase 購読 ---------- */
 function bind(){
-  get(ref(db,R()+'/gameState')).then(s=>{if(!s.exists()){['quiz_room_id','quiz_is_host','quiz_order'].forEach(k=>LS.removeItem(k));alert('このルームは見つかりませんでした（削除されたか、番号が変わった可能性があります）');location.href=location.pathname}}).catch(()=>{});
+  /* ルームが消えた／同じ番号で別の新しいルームに変わっていたら、トップ画面に戻す */
+  Promise.all([get(ref(db,R()+'/gameState')),get(ref(db,R()+'/createdAt'))]).then(([s,c])=>{
+    const ts=LS.quiz_room_ts,changed=ts&&c.exists()&&String(c.val())!==String(ts);
+    if(s.exists()&&!changed)return;
+    ['quiz_room_id','quiz_is_host','quiz_order','quiz_room_ts'].forEach(k=>LS.removeItem(k));
+    if(isHost&&LS.quiz_host_last===roomId)['quiz_host_last','quiz_host_ts'].forEach(k=>LS.removeItem(k));
+    alert(changed?'このルームはすでに終了しています（同じ番号で別のルームが作られています）':'このルームは見つかりませんでした（削除されたか、番号が変わった可能性があります）');location.href=location.pathname;
+  }).catch(()=>{});
+  /* 通信が切れたら知らせる（接続直後の一瞬の「未接続」は無視） */
+  setTimeout(()=>onValue(ref(db,'.info/connected'),s=>{const off=s.val()===false;$('netWarn').classList.toggle('hidden',!off)}),3000);
   if(mode==='mochi')onValue(ref(db,`${R()}/rule`),s=>{const r=s.val()??M_RULE;$('mRuleText').innerHTML=r.trim().split(/\s+/).map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join('　');$('mRule').classList.toggle('hidden',!r.trim());$('mRuleInp').value=r});
   onValue(ref(db,`${R()}/title`),s=>{const t=s.val()||'ボードクイズ企画';$('displayEventTitle').textContent=t;$('settingsEventTitle').value=t;$('mTitle').value=t});
   if(mode==='mochi')return bindMochi();
@@ -570,7 +603,7 @@ function drawHostRank(){
   $('hostRankList').innerHTML=L.length?L.map(p=>{
     const a=p.history?.[k]?.action;
     if(open){if(!a)u++;else if(WINS.includes(a))w++;else if(a!=='void')l++}
-    const tag=!open?'<span></span>':a?`<span class="st" style="color:${WINS.includes(a)?'var(--cy)':a==='void'?'var(--mu)':'var(--mg)'}">${SHORT[a]||a}</span>`:'<span class="st mu" style="border-style:dashed">未回答</span>';
+    const tag=!open?'<span></span>':a?`<span class="st" style="color:${WINS.includes(a)?'var(--cy)':a==='void'?'var(--mu)':'var(--mg)'}">${SHORT[a]||a}</span>`:'<span class="st mu">未回答</span>';
     return `<div class="hr">
       <span class="num text-center text-xs font-bold" style="color:${p.rank===1?'var(--yl)':p.rank===2?'#cfe0ff':p.rank===3?'#ff9a4d':'var(--mu)'}">${one((p.tie?'T':'')+p.rank)}</span>
       <span class="truncate font-bold" title="${esc(p.name)}">${esc(p.name)}</span>${tag}
@@ -683,12 +716,12 @@ W.handleCSVUpload=e=>{
     questions=rows.filter(c=>c.length>=2).map(c=>/^\d+$/.test(c[0])&&c.length>=3?{q:c[1],a:c[2],c:c[3]||''}:{q:c[0],a:c[1],c:c[2]||''});
     if(!questions.length)return alert('CSVの形式を認識できませんでした');
     if(questions.length>999){questions=questions.slice(0,999);alert('問題は999問までです。1000問目以降は読み込みません')}
-    LS.quiz_questions=JSON.stringify(questions);alert(`${questions.length} 問読み込みました`);drawList();W.hostSelectQuestionByIndex(0);
+    saveQs();alert(`${questions.length} 問読み込みました`);drawList();W.hostSelectQuestionByIndex(0);
   };
   rd.readAsArrayBuffer(f);e.target.value='';
 };
 /* 「問題を編集」の入力を問題リストにも保存する */
-const saveQs=()=>{LS.quiz_questions=JSON.stringify(questions)};
+const saveQs=()=>{try{LS[QK(roomId)]=JSON.stringify(questions);LS.removeItem('quiz_questions')}catch(e){toast('この端末に問題を保存できませんでした')}};
 W.editQ=()=>{
   const i=clampQ($('hostQNum').value)-1,q=$('hostQText').value,a=$('hostAText').value,c=$('hostCText').value;
   if(questions[i]||q||a||c){while(questions.length<i)questions.push({q:'',a:'',c:''});questions[i]={q,a,c};saveQs();drawList(false)}
@@ -764,7 +797,8 @@ const byO=o=>mList().find(p=>p.order===o);
 const nSets=()=>Math.max(0,...Object.values(mP).map(p=>+p.order||0));
 const sc=p=>(p.currentPlus||0)-(p.currentMinus||0),sgn=v=>v>0?'+'+v:''+v,col=v=>v>0?'var(--cy)':v<0?'var(--mg)':'var(--mu)';
 const mpFit=()=>document.body.classList.toggle('mp',mode==='mochi'&&!isHost&&mTab==='play'&&!!mP['p_'+myOrder]);
-W.setMTab=t=>{mTab=t;mpFit();['play','total'].forEach(n=>{$('mt-'+n).classList.toggle('on',n===t);$({play:'mPlay',total:'mTotal'}[n]).classList.toggle('hidden',n!==t)})};
+const mBar=()=>$('stickyMyBar').classList.toggle('hidden',!(mode==='mochi'&&!isHost&&mTab==='total'&&!!mP['p_'+myOrder]));
+W.setMTab=t=>{mTab=t;mpFit();mBar();['play','total'].forEach(n=>{$('mt-'+n).classList.toggle('on',n===t);$({play:'mPlay',total:'mTotal'}[n]).classList.toggle('hidden',n!==t)})};
 /* 得点表（旧・対戦表）は別画面 */
 let mxOn=false;
 W.openScore=()=>{mxOn=true;$('mxScreen').classList.remove('hidden');drawMatrix()};
@@ -804,6 +838,9 @@ function drawMochi(){
   $('mTotList').innerHTML=[...L].sort((a,b)=>tot(b)-tot(a)||(b.totalPlus||0)-(a.totalPlus||0))
     .map(p=>row(p,rkCell(rNow[p.id]),`<div class="flex items-center gap-2.5 shrink-0"><b class="num text-2xl font-black" style="color:${col(tot(p))}">${one(tot(p))}<small class="mu text-sm font-normal"> pt</small></b>${mv(p)}</div>`)).join('');
   const me=mP['p_'+myOrder],pres=me&&isPres(me);
+  /* 累計タブの下に自分の順位（通常ボードの順位タブと同じバー） */
+  if(me&&!isHost){const r=rNow['p_'+myOrder]||{rank:'-'};$('stickyMyRank').textContent=(r.tie?'T':'')+r.rank+'位';$('stickyMyName').textContent=me.name;$('stickyMyScore').textContent=`${tot(me)} pt`}
+  mBar();
   $('mPanel').classList.toggle('hidden',isHost||!me);mpFit();$('mPres').classList.toggle('hidden',!pres);$('mNorm').classList.toggle('hidden',!!pres);
   if(me){$('mTot').textContent=`${me.score||0} pt`;$('mPlus').textContent=me.currentPlus||0;$('mMinus').textContent=me.currentMinus||0;$('mNet').textContent=sgn(sc(me))+' pt'}
   $('mBtns').classList.toggle('off',st!=='in_set');
@@ -1109,18 +1146,18 @@ W.exportMatrixCSV=()=>{
 
     <!-- 出題者画面 -->
     <!-- スマホでは縦に「問読み→進行→編集→問題リスト→参加者」、パソコンでは「問題リスト｜問読み・進行｜参加者」の3列 -->
-    <div id="hostView" class="hidden flex flex-col gap-4">
+    <div id="hostView" class="hidden flex flex-col gap-3">
       <!-- 左: 問題リスト -->
       <div id="hvList" class="pn flex flex-col gap-2 order-4 lg:order-none">
         <div class="flex justify-between items-center gap-2">
-          <b class="hd text-sm">問題リスト</b>
-          <span class="flex gap-1.5 whitespace-nowrap"><button id="btnOrder" onclick="toggleOrder()" class="btn ghost sm">⇅ 順番を編集</button><label class="btn sm cursor-pointer" title="列: 問題,正解,解説（先頭に番号列があってもOK）">CSVを読み込む<input type="file" accept=".csv" onchange="handleCSVUpload(event)" class="hidden"></label></span>
+          <b class="hd text-sm whitespace-nowrap">問題リスト</b>
+          <span class="flex gap-1.5 whitespace-nowrap"><button id="btnOrder" onclick="toggleOrder()" class="btn ghost sm !px-2">⇅ 順番を編集</button><label class="btn sm !px-2 cursor-pointer" title="列: 問題,正解,解説（先頭に番号列があってもOK）">CSV読込<input type="file" accept=".csv" onchange="handleCSVUpload(event)" class="hidden"></label></span>
         </div>
         <div id="managerListItems" class="space-y-1.5 overflow-y-auto max-h-72"></div>
       </div>
 
       <!-- 中央: 問読みカード + 進行 + 編集 -->
-      <div id="hvMain" class="flex flex-col gap-4 order-1 lg:order-none">
+      <div id="hvMain" class="flex flex-col gap-3order-1 lg:order-none">
         <!-- 進行ボタンは問読みカードの上：問題文が長くても位置が変わらない -->
         <div class="grid lg:grid-cols-2 gap-3 shrink-0">
           <button id="btnQuickOpen" onclick="hostActionOpenCurrent()" class="btn sel w-full py-4 text-base">1. この問題を表示（採点開始）</button>
@@ -1207,6 +1244,7 @@ W.exportMatrixCSV=()=>{
     </div>
   </main>
 
+  <div id="netWarn" class="hidden fixed top-2 left-1/2 -translate-x-1/2 z-[70] px-3.5 py-1.5 text-xs font-bold rounded-full whitespace-nowrap" style="background:var(--rd);color:#fff;box-shadow:0 4px 14px #0008">通信が切れています。再接続を待っています…</div>
   <div id="stickyMyBar" class="hidden px-4 py-3 flex justify-between items-center z-50" style="background:#001e62f7;border-top:3px solid var(--rd)">
     <div class="flex items-center gap-3 min-w-0"><span id="stickyMyRank" class="num text-xl font-black shrink-0" style="color:var(--yl)">--位</span><span id="stickyMyName" class="text-sm font-bold truncate">あなた</span></div>
     <span id="stickyMyScore" class="hd text-2xl font-black">0 pts</span>
