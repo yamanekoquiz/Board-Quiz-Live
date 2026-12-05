@@ -75,6 +75,8 @@ body.mp #mPlay>*{margin:0!important}
 body.mp #mSetList{flex:1 1 0;min-height:60px;overflow-y:auto;border-radius:16px}
 body.mp #mPanel{position:static;flex-shrink:0;padding:12px 14px}
 body.mp #mNorm{display:flex;flex-direction:column;gap:8px}
+body.mp #mNorm.hidden{display:none} /* 出題者の番は得点パネルを隠す */
+body.mp #mPres{padding:10px 0}
 body.mp #mNorm>*{margin:0!important}
 body.mp #mPlus,body.mp #mMinus{font-size:34px;line-height:1}
 body.mp #mNorm .gap-7 span.block{margin-top:2px;font-size:12px}
@@ -106,6 +108,12 @@ body:not(.host) #tabsQuiz,body:not(.host) #tabsMochi{margin-left:auto}
 .rule b{flex-shrink:0;font-size:11px;padding:1px 7px;border-radius:5px;background:var(--rd);color:#fff;letter-spacing:.08em}
 body.host .rule{background:#141418;border-color:#34343d}
 body.mp #mRule{flex-shrink:0}
+/* GMが1台で参加しているとき：参加者の画面に進行ボタンを小さく載せる */
+body.gmp #mGm{flex-shrink:0;padding:9px 14px}
+body.gmp #mGm>*+*{margin-top:6px!important}
+body.gmp #mGmHint{display:none}
+/* 1台参加のスマホ：ヘッダーを1段に収めるため、招待・設定はアイコンだけ */
+@media (max-width:640px){body.gmp .ivs,body.gmp #btnSet .hdl{display:none}body.gmp #btnInvite::before{content:'🔗'}body.gmp #btnSet{margin-left:0}body.gmp #badge>span{display:none}body.gmp #tabsMochi .tab{padding:6px 8px}}
 body:not(.host) main:has(>#mochiView:not(.hidden)){padding-top:10px}
 body.mp main{padding-top:10px!important}
 #mochiView{margin-top:0!important} /* 赤線→RULE と RULE→SET を同じ10pxに */
@@ -415,17 +423,19 @@ W.lookupRoom=async()=>{
   jr={id,md,v:snap.val()};const mo=md==='mochi';
   $('jRoomNo').textContent=id;$('jMode').textContent=mo?'持ち寄りボード':'ボードクイズ';$('jTitle').textContent=jr.v.title||'';
   $('jPassBox').classList.toggle('hidden',!jr.v.pass);$('jOrderBox').classList.toggle('hidden',!mo);
-  $('jNameLbl').textContent=mo?'表示名（名簿の名前のままなら空欄でOK）':'名前 / 席番号';
-  $('joinPlayerName').value=mo?'':HANDLE();$('joinPlayerName').placeholder='表示名を入力';
-  if(mo){
-    const ps=Object.values(jr.v.players||{}).sort((a,b)=>a.order-b.order),mine=ps.find(p=>p.claimedBy===DEV);
-    $('joinOrderSel').innerHTML='<option value="">自分の番号を選んでください</option>'+ps.map(p=>{
-      const me=p.claimedBy===DEV,used=p.claimedBy&&!me;
-      return `<option value="${p.order}" ${used?'disabled':''} ${me?'selected':''}>#${p.order}　${esc(p.name)}${used?'（入室済み）':me?'（この端末）':''}</option>`}).join('');
-    if(mine)W.pickOrder();
-  }
+  $('jNameLbl').textContent='ニックネーム';
+  $('joinPlayerName').value=HANDLE();$('joinPlayerName').placeholder='表示名を入力';
+  if(mo)$('joinOrderSel').innerHTML=orderOpts(jr.v.players);
   return true;
 };
+/* 持ち寄り：出題順の番号を選ぶ（名前は各自のニックネーム）。入室済みの番号は選べない */
+const unnamedP=p=>!p||/^No\.\d+$/.test(p.name||'');
+function orderOpts(players){
+  const ps=Object.values(players||{}).sort((a,b)=>a.order-b.order);
+  return '<option value="">出題順の番号を選んでください</option>'+ps.map(p=>{
+    const me=p.claimedBy===DEV,used=p.claimedBy&&!me;
+    return `<option value="${p.order}" ${used?'disabled':''} ${me?'selected':''}>${p.order}番目${used?`　${esc(p.name)}（入室済み）`:me?`　${esc(p.name)}（この端末）`:unnamedP(p)?'':`　${esc(p.name)}`}</option>`}).join('');
+}
 /* トップ画面の「ルームに参加」：通常ボードでパスワードなしなら、そのまま入室。
    パスワードや持ち寄りの「自分の番号」が必要なときだけ、もう1画面だけ聞く */
 let qjBusy=false;
@@ -436,7 +446,8 @@ W.quickJoin=async()=>{
     if(name)try{localStorage.quiz_handle=name}catch(e){}
     if(!(await W.lookupRoom()))return;
     const mo=jr.md==='mochi';
-    if(!mo){$('joinPlayerName').value=name;if(!name){alert('ニックネームを入力してください');$('menuName').focus();return}}
+    $('joinPlayerName').value=name;if(!name){alert('ニックネームを入力してください');$('menuName').focus();return}
+    $('jNameBox').classList.add('hidden'); /* トップで入力済みなので2画面目では聞かない */
     if(!mo&&!jr.v.pass)return await W.joinRoom();
     W.authScreen('authJoin');
     setTimeout(()=>{if(jr.v.pass)$('joinRoomPass').focus();else if(mo)$('joinOrderSel').focus()},50);
@@ -455,25 +466,20 @@ W.previewRoom=async()=>{
     else if(s.exists()){el.style.color='var(--yl)';el.textContent=`▶ ${s.val()}（${md}）`}else{el.style.color='var(--mg)';el.textContent='このルーム番号は見つかりません'}
   }catch(e){}
 };
-W.pickOrder=()=>{
-  const p=Object.values(jr?.v.players||{}).find(x=>x.order===+$('joinOrderSel').value);
-  const named=p&&!/^No\.\d+$/.test(p.name);$('joinPlayerName').placeholder=named?p.name:'表示名を入力';
-  /* 名簿の名前が未登録（No.〇）なら、保存済みの名前を入れておく */
-  const n=$('joinPlayerName');if(!named&&!n.value)n.value=HANDLE();
-};
+W.pickOrder=()=>{};
 let jnBusy=false;
 W.joinRoom=async()=>{if(jnBusy)return;jnBusy=true;try{await doJoin()}catch(e){console.error(e);alert('入室できませんでした。電波の良い場所でもう一度お試しください')}finally{jnBusy=false}};
 async function doJoin(){
   if(!jr)return;const {id,md,v}=jr;let name=clip12($('joinPlayerName').value.trim());
   if(v.pass&&v.pass!==await hash($('joinRoomPass').value.trim()))return alert('パスワードが違います');
   if(md==='mochi'){
-    const o=+$('joinOrderSel').value;if(!o)return alert('自分の番号（出題順）を選んでください');
+    const o=+$('joinOrderSel').value;if(!o)return alert('出題順の番号を選んでください');
+    if(!name)return alert('ニックネームを入力してください');
     const base=`motiyori_rooms/${id}/players/p_${o}`,cur=(await get(ref(db,base))).val();
-    if(!cur)return alert(`#${o} は名簿にありません。GMに確認してください`);
-    if(!name&&/^No\.\d+$/.test(cur.name))return alert('表示名を入力してください');
+    if(!cur)return alert(`${o}番目 はありません。GMに確認してください`);
     /* 1つの番号は1台の端末だけが使える（同時に2人が入っても、先に確保した方だけが成功する） */
     const r=await runTransaction(ref(db,base+'/claimedBy'),c=>!c||c===DEV?DEV:undefined);
-    if(!r.committed)return alert(`#${o} は別の端末ですでに入室しています。\n\n自分の番号で間違いなければ、GMに「設定 → 名簿」から解除してもらってください。`);
+    if(!r.committed)return alert(`${o}番目 は別の端末ですでに入室しています。\n\n自分の番号で間違いなければ、GMに「設定 → ルール・参加者」から解除してもらってください。`);
     /* この端末が同じルームで別の番号を確保していたら外す */
     const u={};Object.entries(v.players||{}).forEach(([k,p])=>{if(k!=='p_'+o&&p.claimedBy===DEV)u[`motiyori_rooms/${id}/players/${k}/claimedBy`]=null});
     if(name)u[base+'/name']=name;
@@ -493,8 +499,8 @@ W.leaveRoom=async()=>{
   if(!confirm(isHost?'ルームから退出しますか？\n（トップ画面の「前回のホストルームを再開」で戻れます）'
     :mo?'ルームから退出しますか？\n（番号の確保も外れます。もう一度同じ番号で入れば得点は残っています）'
     :'ルームから退出しますか？\n（同じ端末で再入室すれば得点は残ります）'))return;
-  if(mo&&!isHost&&myOrder&&mP['p_'+myOrder]?.claimedBy===DEV){try{await update(ref(db,`${R()}/players/p_${myOrder}`),{claimedBy:null})}catch(e){}}
-  ['quiz_room_id','quiz_is_host','quiz_order'].forEach(k=>LS.removeItem(k));location.href=location.pathname;
+  if(mo&&myOrder&&mP['p_'+myOrder]?.claimedBy===DEV){try{await update(ref(db,`${R()}/players/p_${myOrder}`),{claimedBy:null})}catch(e){}}
+  ['quiz_room_id','quiz_is_host','quiz_order','quiz_gm_seat'].forEach(k=>LS.removeItem(k));location.href=location.pathname;
 };
 W.copyInvite=async()=>{
   /* URLは前後に何も付けず単独の行に置く（日本語が直後に続くと、アプリによってはリンクとして認識されない） */
@@ -525,9 +531,17 @@ W.closeModal=id=>$(id).classList.add('hidden');
 W.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('mxModal').classList.contains('hidden'))return W.closeModal('mxModal');if(!$('mxScreen').classList.contains('hidden'))return W.closeScore();['editModal','settingsModal'].forEach(W.closeModal)}});
 spinify();
 
+/* 持ち寄りのGMが同じ端末で出題者としても参加しているか（参加中は参加者の画面＋GMの進行ボタン） */
+const gmSeatOf=()=>{const [r,o]=String(LS.quiz_gm_seat||'').split(':');return r===roomId?+o||0:0};
+const gmp=()=>isHost&&mode==='mochi'&&myOrder>0;
+function layout(){
+  const mo=mode==='mochi';
+  document.body.classList.toggle('host',isHost&&!gmp());document.body.classList.toggle('hq',isHost&&!mo);document.body.classList.toggle('gmp',gmp());
+}
 function enter(){
   const mo=mode==='mochi';questions=loadQs();
-  document.body.classList.toggle('host',isHost);document.body.classList.toggle('hq',isHost&&!mo);
+  if(isHost)myOrder=mo?gmSeatOf():0;
+  layout();
   $('authView').classList.add('hidden');$('mainAppView').classList.remove('hidden');
   $('badge').innerHTML=`<span class="text-[10px] mu mr-1">ROOM</span>${esc(roomId)}`;$('badge').title=isHost?'参加者にこの番号を伝えてください':'';
   $('btnSet').classList.toggle('hidden',!isHost);
@@ -563,7 +577,15 @@ function bind(){
   }).catch(()=>{});
   /* 通信が切れたら知らせる（接続直後の一瞬の「未接続」は無視） */
   setTimeout(()=>onValue(ref(db,'.info/connected'),s=>{const off=s.val()===false;$('netWarn').classList.toggle('hidden',!off)}),3000);
-  if(mode==='mochi')onValue(ref(db,`${R()}/rule`),s=>{const r=s.val()??M_RULE;$('mRuleText').innerHTML=r.trim().split(/\s+/).map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join('　');$('mRule').classList.toggle('hidden',!r.trim());$('mRuleInp').value=r});
+  if(mode==='mochi'){
+    /* ルール表示：設定（点数・ボーナス）から文章を作る。旧版の自由入力（rule）しかないルームはそれを表示 */
+    let oldRule=null;
+    const show=()=>{const r=rCfg?ruleText(rCfg):(oldRule??M_RULE);
+      $('mRuleText').innerHTML=r.split(/\s+/).filter(Boolean).map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join('　');$('mRule').classList.toggle('hidden',!r);
+      if(isHost)drawMRule()};
+    onValue(ref(db,`${R()}/rule`),s=>{oldRule=s.val();show()});
+    onValue(ref(db,`${R()}/ruleCfg`),s=>{rCfg=s.val()?{...RDEF,...s.val()}:null;show()});
+  }
   onValue(ref(db,`${R()}/title`),s=>{const t=s.val()||'ボードクイズ企画';$('displayEventTitle').textContent=t;$('settingsEventTitle').value=t;$('mTitle').value=t});
   if(mode==='mochi')return bindMochi();
   onValue(ref(db,`${R()}/gameState`),s=>{
@@ -737,7 +759,36 @@ W.hostResetScores=async()=>{
   await update(ref(db),u);delete LS[shownKey()];drawList();
 };
 const M_RULE='早押し+3/-2　起立+2/-1　通常+1/±0　少数・単独ボーナス有（+1・+2）';
-W.saveRule=async()=>{await set(ref(db,`${R()}/rule`),$('mRuleInp').value.trim());toast('ルールを更新しました')};
+/* 持ち寄りのルール（表示用）。参加者のボタンは±1のままで、点数の付け方を全員に知らせるためのもの */
+const RDEF={show:true,use_fast:true,use_stand:true,fast_win:3,fast_lose:-2,stand_win:2,stand_lose:-1,norm_win:1,norm_lose:0,bonus:true,few_bonus:1,solo_bonus:2};
+let rCfg=null;
+const pm=v=>v>0?'+'+v:v<0?String(v):'±0';
+function ruleText(c){
+  if(!c.show)return '';const t=[];
+  if(c.use_fast)t.push(`早押し${pm(c.fast_win)}/${pm(c.fast_lose)}`);
+  if(c.use_stand)t.push(`起立${pm(c.stand_win)}/${pm(c.stand_lose)}`);
+  t.push(`通常${pm(c.norm_win)}/${pm(c.norm_lose)}`);
+  t.push(c.bonus?`少数・単独ボーナス有（${pm(c.few_bonus)}・${pm(c.solo_bonus)}）`:'ボーナスなし');
+  return t.join('　');
+}
+const MROWS=[['fast','早押し'],['stand','起立'],['norm','通常']];
+function drawMRule(){
+  const c=rCfg||RDEF,b=$('mRuleBox');if(!b)return;
+  const st=(k,lo)=>`<span class="flex items-center gap-1"><button class="btn sm !px-2 !py-0.5" onclick="mRuleStep('${k}',-1)">−</button><b class="num w-8 text-center">${pm(c[k])}</b><button class="btn sm !px-2 !py-0.5" onclick="mRuleStep('${k}',1)">＋</button></span>`;
+  b.innerHTML=`<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${c.show?'checked':''} onchange="mRuleSet('show',this.checked)">全員の画面にルールを表示する</label>
+    <div class="space-y-2 ${c.show?'':'opacity-40 pointer-events-none'}">
+      <div class="grid items-center gap-x-2 gap-y-1.5" style="grid-template-columns:auto 1fr auto auto">
+        <span></span><span></span><span class="text-xs mu text-center">正解</span><span class="text-xs mu text-center">誤答</span>
+        ${MROWS.map(([k,l])=>{const on=k==='norm'||c['use_'+k];return `${k==='norm'?'<input type="checkbox" checked disabled>':`<input type="checkbox" ${on?'checked':''} onchange="mRuleSet('use_${k}',this.checked)">`}<span>${l}</span>${on?st(k+'_win')+st(k+'_lose'):'<span class="text-xs mu col-span-2 text-center">使わない</span>'}`}).join('')}
+      </div>
+      <div class="space-y-1.5 pt-2 border-t border-[#1e3066]"><label class="flex items-center gap-2 cursor-pointer whitespace-nowrap"><input type="checkbox" ${c.bonus?'checked':''} onchange="mRuleSet('bonus',this.checked)">少数・単独ボーナスあり</label>
+        <div class="flex items-center justify-end gap-3 whitespace-nowrap ${c.bonus?'':'opacity-40 pointer-events-none'}"><span class="text-xs mu">少数</span>${st('few_bonus')}<span class="text-xs mu ml-1">単独</span>${st('solo_bonus')}</div></div>
+      <p class="text-xs mu">表示例：${esc(ruleText({...c,show:true}))}</p>
+    </div>`;
+}
+const saveMRule=c=>set(ref(db,`${R()}/ruleCfg`),c);
+W.mRuleSet=(k,v)=>saveMRule({...(rCfg||RDEF),[k]:v});
+W.mRuleStep=(k,d)=>{const c={...(rCfg||RDEF)};c[k]=(c[k]||0)+d;if(/bonus/.test(k))c[k]=Math.max(0,c[k]);saveMRule(c)};
 W.saveEventTitle=async()=>{await set(ref(db,`${R()}/title`),clip12((mode==='mochi'?$('mTitle'):$('settingsEventTitle')).value.trim())||'ボードクイズ企画');alert('企画名を更新しました')};
 
 /* ---------- 得点設定 ---------- */
@@ -856,8 +907,28 @@ const mList=()=>Object.entries(mP).map(([id,p])=>({id,...p})).sort((a,b)=>a.orde
 const byO=o=>mList().find(p=>p.order===o);
 const nSets=()=>Math.max(0,...Object.values(mP).map(p=>+p.order||0));
 const sc=p=>(p.currentPlus||0)-(p.currentMinus||0),sgn=v=>v>0?'+'+v:''+v,col=v=>v>0?'var(--cy)':v<0?'var(--mg)':'var(--mu)';
-const mpFit=()=>document.body.classList.toggle('mp',mode==='mochi'&&!isHost&&mTab==='play'&&!!mP['p_'+myOrder]);
-const mBar=()=>$('stickyMyBar').classList.toggle('hidden',!(mode==='mochi'&&!isHost&&mTab==='total'&&!!mP['p_'+myOrder]));
+const mpFit=()=>document.body.classList.toggle('mp',mode==='mochi'&&myOrder>0&&mTab==='play'&&!!mP['p_'+myOrder]);
+const mBar=()=>$('stickyMyBar').classList.toggle('hidden',!(mode==='mochi'&&myOrder>0&&mTab==='total'&&!!mP['p_'+myOrder]));
+/* GM：この端末で出題者としても参加する／GM専用の画面に戻る */
+W.gmSeat=()=>{
+  if(gmp())return W.gmLeave();
+  $('gmOrderSel').innerHTML=orderOpts(mP);$('gmName').value=HANDLE();W.openModal('gmModal');
+};
+W.gmJoinGo=async()=>{
+  const o=+$('gmOrderSel').value,name=clip12($('gmName').value.trim());
+  if(!o)return alert('出題順の番号を選んでください');if(!name)return alert('ニックネームを入力してください');
+  const base=`${R()}/players/p_${o}`;
+  const r=await runTransaction(ref(db,base+'/claimedBy'),c=>!c||c===DEV?DEV:undefined);
+  if(!r.committed)return alert(`${o}番目 は別の端末ですでに入室しています`);
+  const u={[base+'/name']:name};Object.entries(mP).forEach(([k,p])=>{if(k!=='p_'+o&&p.claimedBy===DEV)u[`${R()}/players/${k}/claimedBy`]=null});
+  await update(ref(db),u);try{localStorage.quiz_handle=name}catch(e){}
+  myOrder=o;LS.quiz_gm_seat=roomId+':'+o;W.closeModal('gmModal');layout();W.setMTab('play');drawMochi();toast(`${o}番目（${name}）として参加しました`);
+};
+W.gmLeave=async()=>{
+  if(!confirm('出題者としての参加をやめて、GM専用の画面に戻りますか？\n（得点は残ります。あとでまた同じ番号で参加できます）'))return;
+  const o=myOrder;if(mP['p_'+o]?.claimedBy===DEV)await update(ref(db,`${R()}/players/p_${o}`),{claimedBy:null}).catch(()=>{});
+  myOrder=0;LS.removeItem('quiz_gm_seat');layout();W.setMTab('play');drawMochi();
+};
 W.setMTab=t=>{mTab=t;mpFit();mBar();['play','total'].forEach(n=>{$('mt-'+n).classList.toggle('on',n===t);$({play:'mPlay',total:'mTotal'}[n]).classList.toggle('hidden',n!==t)})};
 /* 得点表（旧・対戦表）は別画面 */
 let mxOn=false;
@@ -877,7 +948,7 @@ function rankMap(L,f){const s=[...L].sort((a,b)=>f(b)-f(a)),m={},c={};
 const RKC=r=>r===1?'var(--yl)':r===2?'#cfe0ff':r===3?'#ff9a4d':'var(--mu)';
 function drawMochi(){
   const L=mList(),n=nSets(),set=mS.currentSet||1,st=mS.status||'standby',pr=byO(set),done=st==='done';
-  const isPres=p=>!done&&p.order===set,mine=p=>p.order===myOrder&&!isHost;
+  const isPres=p=>!done&&p.order===set,mine=p=>myOrder>0&&p.order===myOrder,gmPC=isHost&&!myOrder;
   $('mSub').innerHTML=done?'全セット終了':`SET <span class="setN">${set}</span> / ${n}`;
   $('mBanner').classList.toggle('hidden',done);
   $('mBanner').textContent=pr?`出題者: ${pr.name}`:`この番号は名簿にいません（欠番）`;
@@ -887,8 +958,8 @@ function drawMochi(){
   const others=L.filter(p=>!isPres(p)),rSet=rankMap(others,sc);
   /* 出題者は上の「出題者: 〇〇」で分かるので一覧には出さない */
   /* GMだけ左側に「SET n RANKING」の見出し（参加者の今セットは従来どおり） */
-  $('mSetList').innerHTML=(isHost?`<div class="pn !p-0"><div class="rkh px-4 py-3 border-b border-[#1e3066]"><b class="hd text-base">${done?'SET':'SET '+set} RANKING</b></div><div class="p-1">`:'<div class="pn !p-1">')+[...others].sort((a,b)=>sc(b)-sc(a)||(b.currentPlus||0)-(a.currentPlus||0))
-    .map(p=>row(p,rkCell(rSet[p.id]),`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+(isHost?'</div></div>':'</div>');
+  $('mSetList').innerHTML=(gmPC?`<div class="pn !p-0"><div class="rkh px-4 py-3 border-b border-[#1e3066]"><b class="hd text-base">${done?'SET':'SET '+set} RANKING</b></div><div class="p-1">`:'<div class="pn !p-1">')+[...others].sort((a,b)=>sc(b)-sc(a)||(b.currentPlus||0)-(a.currentPlus||0))
+    .map(p=>row(p,rkCell(rSet[p.id]),`<b class="num text-2xl font-black" style="color:${col(sc(p))}">${one(sgn(sc(p)))}</b>`)).join('')+(gmPC?'</div></div>':'</div>');
   /* 累計：前のセット（直近で確定したセットの1つ前）からの順位変動 */
   const tot=p=>p.score||0,rNow=rankMap(L,tot),last=done?n:set-1;
   const rPrev=last>=2?rankMap(L,p=>tot(p)-(+((mM[p.id]||{})['set_'+last])||0)):null;
@@ -899,9 +970,9 @@ function drawMochi(){
     .map(p=>row(p,rkCell(rNow[p.id]),`<div class="flex items-center gap-2.5 shrink-0"><b class="num text-2xl font-black" style="color:${col(tot(p))}">${one(tot(p))}<small class="mu text-sm font-normal"> pt</small></b>${mv(p)}</div>`)).join('');
   const me=mP['p_'+myOrder],pres=me&&isPres(me);
   /* 累計タブの下に自分の順位（通常ボードの順位タブと同じバー） */
-  if(me&&!isHost){const r=rNow['p_'+myOrder]||{rank:'-'};$('stickyMyRank').textContent=(r.tie?'T':'')+r.rank+'位';$('stickyMyName').textContent=me.name;$('stickyMyScore').textContent=`${tot(me)} pt`}
+  if(me){const r=rNow['p_'+myOrder]||{rank:'-'};$('stickyMyRank').textContent=(r.tie?'T':'')+r.rank+'位';$('stickyMyName').textContent=me.name;$('stickyMyScore').textContent=`${tot(me)} pt`}
   mBar();
-  $('mPanel').classList.toggle('hidden',isHost||!me);mpFit();$('mPres').classList.toggle('hidden',!pres);$('mNorm').classList.toggle('hidden',!!pres);
+  $('mPanel').classList.toggle('hidden',!me);mpFit();$('mPres').classList.toggle('hidden',!pres);$('mNorm').classList.toggle('hidden',!!pres);
   if(me){$('mTot').textContent=`${me.score||0} pt`;$('mPlus').textContent=me.currentPlus||0;$('mMinus').textContent=me.currentMinus||0;$('mNet').textContent=sgn(sc(me))+' pt'}
   $('mBtns').classList.toggle('off',st!=='in_set');
   $('mLock').textContent=st==='standby'?'GMの開始合図をお待ちください':st==='confirm'?'出題終了：今セットの得点を確認してください':done?'全セット終了':'';$('mLock').classList.toggle('hidden',!$('mLock').textContent);
@@ -909,15 +980,16 @@ function drawMochi(){
     $('mGmBtns').innerHTML=st==='standby'?`<button class="btn sel sm" onclick="mSt('in_set')">第${set}セット開始</button>`
       :st==='in_set'?`<button class="btn mg sm" onclick="mSt('confirm')">出題終了（点数確認）</button>`
       :st==='confirm'?`<button class="btn sm" onclick="mSt('in_set')">修正再開</button><button class="btn sel sm" onclick="mNext()">${set>=n?'確定して終了':'確定→次へ'}</button>`:'';
-    const unnamed=L.length&&L.every(p=>/^No\.\d+$/.test(p.name)),joined=L.filter(p=>p.claimedBy).length;
-    $('mGmHint').textContent=unnamed?'まず［設定］→ 名簿 で参加者の名前を登録すると、参加者が自分の番号を選びやすくなります'
-      :st==='standby'?`入室済み ${joined} / ${L.length} 人。そろったら開始してください`
+    const joined=L.filter(p=>p.claimedBy).length;
+    $('btnGmSeat').textContent=gmp()?'GM専用画面に戻る':'＋ 自分も出題者として参加';
+    $('mGmSeatTxt').textContent=gmp()?`この端末で ${myOrder}番目 として参加中`:'1台で進行と参加もできます';
+    $('mGmHint').textContent=st==='standby'?`入室済み ${joined} / ${L.length} 人。そろったら開始してください`
       :st==='in_set'?'出題が終わったら「出題終了」で全員のボタンを止めます'
-      :st==='confirm'?'全員の数字を確認したら確定してください（確定後は対戦表で修正できます）':'';
+      :st==='confirm'?'全員の数字を確認したら確定してください（確定後は得点表で修正できます）':'';
   }
 }
 W.mAdd=t=>{
-  if(isHost||!myOrder||mS.status!=='in_set'||(mS.currentSet||1)===myOrder)return;
+  if(!myOrder||mS.status!=='in_set'||(mS.currentSet||1)===myOrder)return;
   const k=t==='plus'?'currentPlus':'currentMinus';mH.push(k);update(ref(db,`${R()}/players/p_${myOrder}`),{[k]:increment(1)});
 };
 W.mUndo=()=>{
@@ -1096,13 +1168,14 @@ W.exportMatrixCSV=()=>{
           <div class="hws">GM（パソコン推奨）</div>
           <ol class="howto mu">
             <li>「持ち寄りボード」を選び、参加人数（＝セット数）を入れて作成します</li>
-            <li>［設定］→ 名簿 で「番号,名前」を登録すると、参加者が自分を選びやすくなります</li>
             <li>「第1セット開始」→ 出題が終わったら「出題終了」→ 数字を確認して「確定→次へ」</li>
             <li>確定後の修正は「累計」の「得点表を見る」から、マスを押して直せます</li>
+            <li>点数・ボーナスのルール表示は［設定］→ ルール・参加者 で変更・非表示にできます</li>
+            <li>GMも出題者として参加するなら「＋ 自分も出題者として参加」。1台で進行と得点入力ができます（端末を分けるのがおすすめ）</li>
           </ol>
           <div class="hws">参加者（スマホ）</div>
           <ol class="howto mu">
-            <li>ルーム番号を入れて、名簿から自分の番号を選びます</li>
+            <li>ニックネームとルーム番号を入れて、何番目に出題するかを選びます</li>
             <li>出題中は、正解・誤答のたびにボタンを押します。間違えたら「1つ元に戻す」</li>
             <li>自分が出題する番は、得点の記録はお休みです</li>
           </ol>
@@ -1133,10 +1206,10 @@ W.exportMatrixCSV=()=>{
         <div id="jTitle" class="text-lg font-bold mt-1"></div>
       </div>
       <div id="jOrderBox" class="hidden">
-        <label class="text-sm mu block mb-1">あなたは誰ですか？（出題順の番号）</label>
+        <label class="text-sm mu block mb-1">あなたは何番目に出題しますか？</label>
         <select id="joinOrderSel" onchange="pickOrder()" class="inp text-base"></select>
       </div>
-      <div>
+      <div id="jNameBox">
         <label id="jNameLbl" class="text-sm mu block mb-1">名前 / 席番号</label>
         <input type="text" id="joinPlayerName" oninput="clip12in(this)" placeholder="表示名を入力" autocomplete="nickname" onkeydown="if(event.key==='Enter')joinRoom()" class="inp">
       </div>
@@ -1167,7 +1240,7 @@ W.exportMatrixCSV=()=>{
       <input type="text" id="createEventTitle" oninput="clip12in(this)" placeholder="例: 合宿2R ボードクイズ" class="inp">
     </div>
     <div id="createSizeBox" class="hidden">
-      <label class="text-sm mu block mb-1">参加人数（＝セット数・あとで名簿から変更可）</label>
+      <label class="text-sm mu block mb-1">参加人数（＝セット数・あとで設定から変更可）</label>
       <input type="text" id="createSize" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="例: 20" oninput="this.value=this.value.replace(/\D/g,'').slice(0,2)" class="inp num text-xl font-bold">
     </div>
     <div>
@@ -1189,9 +1262,9 @@ W.exportMatrixCSV=()=>{
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3.5M7.5 4 3.5 8l4 4"/></svg>退出</button>
       <div id="displayEventTitle" class="text-lg sm:text-xl font-black truncate min-w-0 flex-1 leading-snug px-1" style="color:#fff">ボードクイズ企画</div>
       <span id="badge" class="num text-sm font-bold px-2 py-1 whitespace-nowrap shrink-0" style="border:1px solid var(--ln);color:var(--cy)">ROOM ----</span>
-      <button id="btnInvite" onclick="copyInvite()" class="btn ghost sm hidden !py-1 !px-2 shrink-0 whitespace-nowrap" title="参加者用の招待リンクをコピー"><span class="sm:hidden">招待</span><span class="hidden sm:inline">🔗 招待リンク</span></button>
+      <button id="btnInvite" onclick="copyInvite()" class="btn ghost sm hidden !py-1 !px-2 shrink-0 whitespace-nowrap" title="参加者用の招待リンクをコピー"><span class="sm:hidden ivs">招待</span><span class="hidden sm:inline">🔗 招待リンク</span></button>
       <button id="btnSet" onclick="openSettingsModal()" class="hdx btn sm hidden !px-2.5 whitespace-nowrap shrink-0" title="設定">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>設定</button>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="hdl">設定</span></button>
       <div id="tabsMochi" class="tabs shrink-0" style="display:none">
         <button id="mt-play" onclick="setMTab('play')" class="tab on">今セット</button>
         <button id="mt-total" onclick="setMTab('total')" class="tab">累計</button>
@@ -1315,6 +1388,10 @@ W.exportMatrixCSV=()=>{
           <div id="mGmBtns" class="flex gap-2"></div>
         </div>
         <p id="mGmHint" class="text-xs mu leading-relaxed"></p>
+        <div class="flex justify-between items-center gap-2 pt-1.5 border-t border-[#ffffff1f]">
+          <span id="mGmSeatTxt" class="text-xs mu truncate min-w-0"></span>
+          <button id="btnGmSeat" onclick="gmSeat()" class="btn ghost sm !py-1 !px-2.5 whitespace-nowrap shrink-0"></button>
+        </div>
       </div>
       <div id="mPlay" class="space-y-4">
         <div id="mSetList"></div>
@@ -1380,6 +1457,17 @@ W.exportMatrixCSV=()=>{
   <div class="flex-1 min-h-0 p-3.5"><div class="pn !p-0 h-full flex flex-col overflow-hidden"><div id="mxBox" class="overflow-auto flex-1 min-h-0"></div></div></div>
 </div>
 
+<!-- 小窓：GMも出題者として参加（この端末で） -->
+<div id="gmModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3" style="background:#000c;backdrop-filter:blur(4px)" onclick="if(event.target===this)closeModal('gmModal')">
+  <div class="pn w-full max-w-sm space-y-3.5">
+    <div class="flex justify-between items-center"><b class="hd text-sm">GMも出題者として参加</b><button onclick="closeModal('gmModal')" class="text-2xl mu px-2">&times;</button></div>
+    <p class="text-xs mu leading-relaxed">この端末が「参加者の画面＋GMの進行ボタン」になります。進行と自分の得点入力を1台でできますが、できればGM用と参加用で端末を分けるのがおすすめです。</p>
+    <div><label class="text-sm mu block mb-1">何番目に出題しますか？</label><select id="gmOrderSel" class="inp text-base"></select></div>
+    <div><label class="text-sm mu block mb-1">ニックネーム</label><input id="gmName" oninput="clip12in(this)" class="inp" placeholder="表示名"></div>
+    <button onclick="gmJoinGo()" class="btn sel w-full py-3">この端末で参加する</button>
+  </div>
+</div>
+
 <!-- 小窓：得点表の得点修正 -->
 <div id="mxModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3" style="background:#000c;backdrop-filter:blur(4px)" onclick="if(event.target===this)closeModal('mxModal')">
   <div class="pn w-full max-w-sm space-y-4">
@@ -1406,17 +1494,20 @@ W.exportMatrixCSV=()=>{
 <div id="settingsModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3" style="background:#000c;backdrop-filter:blur(4px)">
   <div class="pn w-full max-w-sm flex flex-col max-h-[85vh] !p-0">
     <div class="p-3.5 flex justify-between items-center border-b border-[#1e3066]"><b class="hd text-sm">HOST SETTINGS</b><button onclick="closeSettingsModal()" class="text-2xl mu px-2">&times;</button></div>
-    <div class="flex border-b border-[#1e3066]"><button id="tab-s-points" onclick="switchSettingsTab('points')" class="tab on flex-1 py-2.5">得点設定</button><button id="tab-s-questions" onclick="switchSettingsTab('questions')" class="tab flex-1 py-2.5">企画・リセット</button><button id="tab-s-roster" onclick="switchSettingsTab('roster')" class="tab flex-1 py-2.5 hidden">名簿</button></div>
+    <div class="flex border-b border-[#1e3066]"><button id="tab-s-points" onclick="switchSettingsTab('points')" class="tab on flex-1 py-2.5">得点設定</button><button id="tab-s-questions" onclick="switchSettingsTab('questions')" class="tab flex-1 py-2.5">企画・リセット</button><button id="tab-s-roster" onclick="switchSettingsTab('roster')" class="tab flex-1 py-2.5 hidden">ルール・参加者</button></div>
     <div class="p-4 overflow-y-auto flex-1 text-sm">
       <div id="settingsTab-points"><div id="stepWrap" class="space-y-3.5"></div></div>
       <div id="settingsTab-roster" class="hidden space-y-3">
         <div class="space-y-1.5"><b>企画名</b><div class="flex gap-1.5"><input id="mTitle" oninput="clip12in(this)" class="inp" placeholder="企画名"><button onclick="saveEventTitle()" class="btn sm shrink-0">変更</button></div></div>
-        <div class="space-y-1.5"><b>ルール表示</b><p class="text-xs mu">全員の画面の上に表示されます（空欄にすると非表示）</p><div class="flex gap-1.5"><input id="mRuleInp" class="inp" placeholder="例: 早押し+3/-2 …"><button onclick="saveRule()" class="btn sm shrink-0">変更</button></div></div>
-        <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]">
-          <b>名簿（出題順）</b><span class="mu text-xs block leading-relaxed">1行に1人、「1,佐藤」または「佐藤」の形で入力します。番号は 1 から順に、飛ばさずに付けてください。番号 N の人が第 N セットの出題者になります。</span>
-          <textarea id="rosterText" rows="10" class="inp num"></textarea>
-          <button onclick="saveRoster()" class="btn sel w-full py-3">名簿を反映</button>
-        </div>
+        <div class="space-y-2 pt-2.5 border-t border-[#1e3066]"><b>ルール</b><p class="text-xs mu">全員の画面の上に表示されます（参加者のボタンは±1のまま。点数の付け方を知らせるための表示です）</p><div id="mRuleBox" class="space-y-2.5 text-sm"></div></div>
+        <details class="pt-2.5 border-t border-[#1e3066]">
+          <summary class="cursor-pointer font-bold">名前・人数の編集（必要なときだけ）</summary>
+          <div class="space-y-1.5 mt-2">
+          <span class="mu text-xs block leading-relaxed">ふだんは参加者が入室時に付けた名前がそのまま使われます。直したいときだけ「番号,名前」の形で編集してください。行を増やすとセット数（人数）も増えます。番号は 1 から順に、飛ばさずに。</span>
+          <textarea id="rosterText" rows="8" class="inp num"></textarea>
+          <button onclick="saveRoster()" class="btn sel w-full py-2.5">反映する</button>
+          </div>
+        </details>
         <div class="space-y-1.5 pt-2.5 border-t border-[#1e3066]">
           <b>入室中の端末</b><span class="mu text-xs block leading-relaxed">1つの番号には1台の端末しか入れません。スマホを変えた・番号を間違えた人がいたら解除してください。</span>
           <div id="claimList" class="space-y-1 max-h-48 overflow-y-auto"></div>
