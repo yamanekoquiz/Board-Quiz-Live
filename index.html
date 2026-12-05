@@ -109,9 +109,13 @@ body:not(.host) #tabsQuiz,body:not(.host) #tabsMochi{margin-left:auto}
 body.host .rule{background:#141418;border-color:#34343d}
 body.mp #mRule{flex-shrink:0}
 /* GMが1台で参加しているとき：参加者の画面に進行ボタンを小さく載せる */
-body.gmp #mGm{flex-shrink:0;padding:9px 14px}
-body.gmp #mGm>*+*{margin-top:6px!important}
-body.gmp #mGmHint{display:none}
+/* 進行ボタンと「GM画面へ」を1行に（SETの行と合わせて上の部分は2段） */
+body.gmp #mGm{flex-shrink:0;padding:8px 12px;display:flex;align-items:center;gap:8px}
+body.gmp #mGm>*{margin:0!important}
+body.gmp #mGm>div:first-child{flex:1;min-width:0;justify-content:flex-start}
+body.gmp #mGm>div:first-child>span,body.gmp #mGmHint,body.gmp #mGmSeatTxt{display:none}
+body.gmp #mGm>div:last-child{border:0;padding:0}
+body.gmp #mGmBtns{flex-wrap:wrap}
 /* 1台参加のスマホ：ヘッダーを1段に収めるため、招待・設定はアイコンだけ */
 @media (max-width:640px){body.gmp .ivs,body.gmp #btnSet .hdl{display:none}body.gmp #btnInvite::before{content:'🔗'}body.gmp #btnSet{margin-left:0}body.gmp #badge>span{display:none}body.gmp #tabsMochi .tab{padding:6px 8px}}
 body:not(.host) main:has(>#mochiView:not(.hidden)){padding-top:10px}
@@ -346,15 +350,16 @@ W.addEventListener('DOMContentLoaded',()=>{
   /* 3列×2段：上段＝正解（通常・早押し・起立）、下段＝誤答 */
   $('btnScoreBox').innerHTML=['fast','stand','norm'].map(t=>['win','lose'].map(r=>{const k=t+'_'+r;
     return `<button id="b_${k}" onclick="submitAction('${k}')" class="btn act ${r}"><span>${LBL[k]}</span><b id="bd_${k}" class="num"></b></button>`}).join('')).join('');
-  if(LS.quiz_host_last)$('resumeBtn').classList.remove('hidden');
   /* 招待リンク（?room=）で来たとき、端末に残っている「前に入ったルーム」より招待先を優先する。
      LINEのブラウザは前回の記録が残りやすく、別のルームの古い画面が出てしまっていた */
   const u=(new URLSearchParams(location.search).get('room')||'').replace(/\D/g,'').slice(0,4);
   if(u&&u!==roomId){['quiz_room_id','quiz_is_host','quiz_order','quiz_mode'].forEach(k=>LS.removeItem(k));roomId=null;isHost=false;myOrder=0}
   if(roomId&&(isHost||(mode==='mochi'?myOrder:pid)))return enter();
   $('menuName').value=HANDLE();
-  if(u){$('joinRoomId').value=u;W.previewRoom()}
-  setTimeout(()=>{if(!$('authMenu').classList.contains('hidden'))($('menuName').value?(u?$('btnQuick'):$('joinRoomId')):$('menuName')).focus()},80);
+  /* 招待リンクの番号、なければ前回いたルームの番号を入れておく */
+  const pre=u||LS.quiz_last_room||'';
+  if(pre){$('joinRoomId').value=pre;W.previewRoom()}
+  setTimeout(()=>{if(!$('authMenu').classList.contains('hidden'))($('menuName').value?(pre?$('btnQuick'):$('joinRoomId')):$('menuName')).focus()},80);
 });
 
 /* ---------- ルーム作成 ---------- */
@@ -445,6 +450,8 @@ W.quickJoin=async()=>{
     const name=clip12($('menuName').value.trim());
     if(name)try{localStorage.quiz_handle=name}catch(e){}
     if(!(await W.lookupRoom()))return;
+    /* 自分が主催したルームの番号なら、主催者として戻る */
+    if(jr.id===LS.quiz_host_last){LS.quiz_host_mode=jr.md;return W.resumeHost()}
     const mo=jr.md==='mochi';
     $('joinPlayerName').value=name;if(!name){alert('ニックネームを入力してください');$('menuName').focus();return}
     $('jNameBox').classList.add('hidden'); /* トップで入力済みなので2画面目では聞かない */
@@ -463,7 +470,7 @@ W.previewRoom=async()=>{
     const gone=s.exists()&&expired(await roomMeta(p));
     if(my!==pvSeq)return;
     if(gone){el.style.color='var(--mg)';el.textContent='このルームは時間切れで終了しました'}
-    else if(s.exists()){el.style.color='var(--yl)';el.textContent=`▶ ${s.val()}（${md}）`}else{el.style.color='var(--mg)';el.textContent='このルーム番号は見つかりません'}
+    else if(s.exists()){el.style.color='var(--yl)';el.textContent=`▶ ${s.val()}（${md}）${id===LS.quiz_host_last?'・主催者として戻ります':''}`}else{el.style.color='var(--mg)';el.textContent='このルーム番号は見つかりません'}
   }catch(e){}
 };
 W.pickOrder=()=>{};
@@ -495,17 +502,16 @@ async function doJoin(){
   mode=md;roomId=id;isHost=false;LS.quiz_mode=md;LS.quiz_room_id=id;LS.quiz_is_host='false';LS.quiz_room_ts=v.createdAt||'';enter();
 };
 W.leaveRoom=async()=>{
-  const mo=mode==='mochi';
-  if(!confirm(isHost?'ルームから退出しますか？\n（トップ画面の「前回のホストルームを再開」で戻れます）'
-    :mo?'ルームから退出しますか？\n（番号の確保も外れます。もう一度同じ番号で入れば得点は残っています）'
-    :'ルームから退出しますか？\n（同じ端末で再入室すれば得点は残ります）'))return;
-  if(mo&&myOrder&&mP['p_'+myOrder]?.claimedBy===DEV){try{await update(ref(db,`${R()}/players/p_${myOrder}`),{claimedBy:null})}catch(e){}}
-  ['quiz_room_id','quiz_is_host','quiz_order','quiz_gm_seat'].forEach(k=>LS.removeItem(k));location.href=location.pathname;
+  /* 確認なしで退出。トップ画面のルーム番号に今のルームを入れておくので、押し間違えてもすぐ戻れる。
+     持ち寄りの番号の確保はそのまま（戻ったときに同じ番号が選択済みになる。端末を替えるときはGMが解除） */
+  LS.quiz_last_room=roomId;
+  ['quiz_room_id','quiz_is_host','quiz_order'].forEach(k=>LS.removeItem(k));location.href=location.pathname;
 };
 W.copyInvite=async()=>{
   /* URLは前後に何も付けず単独の行に置く（日本語が直後に続くと、アプリによってはリンクとして認識されない） */
   const url=new URL(location.pathname.replace(/index\.html$/,''),location.origin);url.searchParams.set('room',roomId);const u=url.href;
-  const msg='もっとLIVEな、ボードクイズを楽しもう\n'+u+'\n';
+  /* 最後に改行を付けない（貼り付けたまま送ると空の行まで送られてしまう） */
+  const msg='もっとLIVEな、ボードクイズを楽しもう\n'+u;
   /* LINEは書式付き（HTML）で貼ると改行が消えて「楽しもうhttps://…」とつながり、リンクにならないことがあるので、普通の文字だけをコピーする */
   try{await navigator.clipboard.writeText(msg);toast('招待リンクをコピーしました')}
   catch(e){
@@ -758,6 +764,8 @@ W.hostResetScores=async()=>{
   Object.keys(players).forEach(id=>{u[`${R()}/players/${id}/score`]=0;u[`${R()}/players/${id}/history`]=null});
   await update(ref(db),u);delete LS[shownKey()];drawList();
 };
+/* 点数の範囲：正解・ボーナスは 0〜10、誤答は -10〜0（少数正解の人数は 1〜99） */
+const clampPt=(k,v)=>/threshold/.test(k)?Math.min(99,Math.max(1,v)):/lose/.test(k)?Math.min(0,Math.max(-10,v)):Math.min(10,Math.max(0,v));
 const M_RULE='早押し+3/-2　起立+2/-1　通常+1/±0　少数・単独ボーナス有（+1・+2）';
 /* 持ち寄りのルール（表示用）。参加者のボタンは±1のままで、点数の付け方を全員に知らせるためのもの */
 const RDEF={show:true,use_fast:true,use_stand:true,fast_win:3,fast_lose:-2,stand_win:2,stand_lose:-1,norm_win:1,norm_lose:0,bonus:true,few_bonus:1,solo_bonus:2};
@@ -768,7 +776,9 @@ function ruleText(c){
   if(c.use_fast)t.push(`早押し${pm(c.fast_win)}/${pm(c.fast_lose)}`);
   if(c.use_stand)t.push(`起立${pm(c.stand_win)}/${pm(c.stand_lose)}`);
   t.push(`通常${pm(c.norm_win)}/${pm(c.norm_lose)}`);
-  t.push(c.bonus?`少数・単独ボーナス有（${pm(c.few_bonus)}・${pm(c.solo_bonus)}）`:'ボーナスなし');
+  /* 0点のボーナスは書かない（片方だけなら「少数ボーナス有」のように） */
+  const f=c.bonus&&c.few_bonus>0,s=c.bonus&&c.solo_bonus>0;
+  t.push(f&&s?`少数・単独ボーナス有（${pm(c.few_bonus)}・${pm(c.solo_bonus)}）`:f?`少数ボーナス有（${pm(c.few_bonus)}）`:s?`単独ボーナス有（${pm(c.solo_bonus)}）`:'ボーナスなし');
   return t.join('　');
 }
 const MROWS=[['fast','早押し'],['stand','起立'],['norm','通常']];
@@ -779,7 +789,7 @@ function drawMRule(){
     <div class="space-y-2 ${c.show?'':'opacity-40 pointer-events-none'}">
       <div class="grid items-center gap-x-2 gap-y-1.5" style="grid-template-columns:auto 1fr auto auto">
         <span></span><span></span><span class="text-xs mu text-center">正解</span><span class="text-xs mu text-center">誤答</span>
-        ${MROWS.map(([k,l])=>{const on=k==='norm'||c['use_'+k];return `${k==='norm'?'<input type="checkbox" checked disabled>':`<input type="checkbox" ${on?'checked':''} onchange="mRuleSet('use_${k}',this.checked)">`}<span>${l}</span>${on?st(k+'_win')+st(k+'_lose'):'<span class="text-xs mu col-span-2 text-center">使わない</span>'}`}).join('')}
+        ${MROWS.map(([k,l])=>{const on=k==='norm'||c['use_'+k];return `${k==='norm'?'<span></span>':`<input type="checkbox" ${on?'checked':''} onchange="mRuleSet('use_${k}',this.checked)">`}<span>${l}</span>${on?st(k+'_win')+st(k+'_lose'):'<span class="text-xs mu col-span-2 text-center">使わない</span>'}`}).join('')}
       </div>
       <div class="space-y-1.5 pt-2 border-t border-[#1e3066]"><label class="flex items-center gap-2 cursor-pointer whitespace-nowrap"><input type="checkbox" ${c.bonus?'checked':''} onchange="mRuleSet('bonus',this.checked)">少数・単独ボーナスあり</label>
         <div class="flex items-center justify-end gap-3 whitespace-nowrap ${c.bonus?'':'opacity-40 pointer-events-none'}"><span class="text-xs mu">少数</span>${st('few_bonus')}<span class="text-xs mu ml-1">単独</span>${st('solo_bonus')}</div></div>
@@ -788,7 +798,7 @@ function drawMRule(){
 }
 const saveMRule=c=>set(ref(db,`${R()}/ruleCfg`),c);
 W.mRuleSet=(k,v)=>saveMRule({...(rCfg||RDEF),[k]:v});
-W.mRuleStep=(k,d)=>{const c={...(rCfg||RDEF)};c[k]=(c[k]||0)+d;if(/bonus/.test(k))c[k]=Math.max(0,c[k]);saveMRule(c)};
+W.mRuleStep=(k,d)=>{const c={...(rCfg||RDEF)};c[k]=clampPt(k,(c[k]||0)+d);saveMRule(c)};
 W.saveEventTitle=async()=>{await set(ref(db,`${R()}/title`),clip12((mode==='mochi'?$('mTitle'):$('settingsEventTitle')).value.trim())||'ボードクイズ企画');alert('企画名を更新しました')};
 
 /* ---------- 得点設定 ---------- */
@@ -796,8 +806,7 @@ function drawSteppers(){
   /* 早押し・起立を使わないルール向け：参加者のボタンを出すかどうか */
   const off=k=>(/^fast_/.test(k)&&!cfg.use_fast)||(/^stand_/.test(k)&&!cfg.use_stand);
   $('stepWrap').innerHTML=`<div class="space-y-2"><b class="hd text-sm">参加者に出すボタン</b>
-    <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-sm"><label class="flex items-center gap-1.5"><input type="checkbox" checked disabled>通常</label>
-    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${cfg.use_fast?'checked':''} onchange="toggleUse('use_fast',this.checked)">早押し</label>
+    <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-sm"><label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${cfg.use_fast?'checked':''} onchange="toggleUse('use_fast',this.checked)">早押し</label>
     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${cfg.use_stand?'checked':''} onchange="toggleUse('use_stand',this.checked)">起立</label></div>
     <p class="text-xs mu">チェックを外すと、参加者の画面からその正解・誤答ボタンが消えます</p></div>`+GROUPS.map(([g,rows],i)=>`<div class="space-y-2.5 pt-2.5 border-t border-[#1c2b5a]">
     <div class="flex justify-between items-center"><b class="hd text-sm">${g}</b>${i===2?`<label class="text-sm mu flex items-center gap-1.5"><input type="checkbox" ${cfg.enable_bonus?'checked':''} onchange="toggleBonus(this.checked)">有効</label>`:''}</div>
@@ -805,7 +814,7 @@ function drawSteppers(){
     <div class="flex items-center gap-2"><button class="btn sm" onclick="stepValue('${k}',-1)">−</button><b id="v_${k}" class="num text-lg w-10 text-center">${cfg[k]}</b><button class="btn sm" onclick="stepValue('${k}',1)">＋</button></div></div>`).join('')}</div></div>`).join('');
 }
 const sync=()=>roomId&&update(ref(db,`${R()}/gameState`),{pointConfig:cfg});
-W.stepValue=(k,d)=>{cfg[k]=(cfg[k]||0)+d;if(/bonus|threshold/.test(k))cfg[k]=Math.max(0,cfg[k]);$('v_'+k).textContent=cfg[k];sync()};
+W.stepValue=(k,d)=>{cfg[k]=clampPt(k,(cfg[k]||0)+d);$('v_'+k).textContent=cfg[k];sync()};
 W.toggleUse=(k,on)=>{cfg[k]=on;drawSteppers();sync()};
 W.toggleBonus=on=>{cfg.enable_bonus=on;$('bonusBox').classList.toggle('opacity-40',!on);sync()};
 
@@ -925,7 +934,6 @@ W.gmJoinGo=async()=>{
   myOrder=o;LS.quiz_gm_seat=roomId+':'+o;W.closeModal('gmModal');layout();W.setMTab('play');drawMochi();toast(`${o}番目（${name}）として参加しました`);
 };
 W.gmLeave=async()=>{
-  if(!confirm('出題者としての参加をやめて、GM専用の画面に戻りますか？\n（得点は残ります。あとでまた同じ番号で参加できます）'))return;
   const o=myOrder;if(mP['p_'+o]?.claimedBy===DEV)await update(ref(db,`${R()}/players/p_${o}`),{claimedBy:null}).catch(()=>{});
   myOrder=0;LS.removeItem('quiz_gm_seat');layout();W.setMTab('play');drawMochi();
 };
@@ -981,7 +989,7 @@ function drawMochi(){
       :st==='in_set'?`<button class="btn mg sm" onclick="mSt('confirm')">出題終了（点数確認）</button>`
       :st==='confirm'?`<button class="btn sm" onclick="mSt('in_set')">修正再開</button><button class="btn sel sm" onclick="mNext()">${set>=n?'確定して終了':'確定→次へ'}</button>`:'';
     const joined=L.filter(p=>p.claimedBy).length;
-    $('btnGmSeat').textContent=gmp()?'GM専用画面に戻る':'＋ 自分も出題者として参加';
+    $('btnGmSeat').textContent=gmp()?'GM画面へ':'＋ 自分も出題者として参加';
     $('mGmSeatTxt').textContent=gmp()?`この端末で ${myOrder}番目 として参加中`:'1台で進行と参加もできます';
     $('mGmHint').textContent=st==='standby'?`入室済み ${joined} / ${L.length} 人。そろったら開始してください`
       :st==='in_set'?'出題が終わったら「出題終了」で全員のボタンを止めます'
@@ -1127,7 +1135,6 @@ W.exportMatrixCSV=()=>{
       <span>新しくルームを作成</span>
       <span class="text-xs font-normal opacity-80">出題者・GMとして企画を始める</span>
     </button>
-    <button id="resumeBtn" onclick="resumeHost()" class="btn ghost w-full py-3.5 text-sm hidden">前回のホストルームを再開</button>
     <button onclick="authScreen('authHowto')" class="btn ghost w-full py-3.5 text-sm" style="color:var(--yl);border-color:#ffd84d66">はじめての方へ（使い方） →</button>
   </div>
 
