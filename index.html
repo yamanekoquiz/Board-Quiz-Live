@@ -37,6 +37,20 @@ body{overscroll-behavior:none}
 /* 画面全体はスクロールさせない。はみ出す時は中身の領域だけスクロール */
 #authView{height:100vh;height:100dvh;overflow-y:auto;justify-content:safe center;max-width:none!important;padding-inline:max(20px,calc(50% - 172px))!important}
 #mainAppView{height:100vh;height:100dvh}
+/* 高さの低いスマホ：ロゴを小さくして、最初の画面が1画面に収まるように */
+@media (max-height:760px){
+  #authView{padding-top:18px!important;padding-bottom:14px!important}
+  #authView>*+*{margin-top:18px!important}
+  #authView>div:first-child .mark{width:46px;height:46px;margin-bottom:6px}
+  #authView>div:first-child h1{font-size:26px;line-height:1.15}
+  #authView>div:first-child p{margin-top:4px;font-size:11px}
+  #authMenu{--tw-space-y-reverse:0}
+  #authMenu>*+*{margin-top:10px!important}
+  #authMenu .pn{padding:14px}
+  #authMenu .pn>*+*{margin-top:10px!important}
+  #btnQuick{padding-top:12px;padding-bottom:12px}
+  #authMenu>button{padding-top:10px;padding-bottom:10px}
+}
 #mainAppView>main{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 #mainAppView>header,#mainAppView>.credit,#stickyMyBar{flex-shrink:0}
 #mxBar{background:#001e62f7;border-bottom:3px solid var(--rd)}
@@ -260,7 +274,6 @@ const SHORT={fast_win:'早押○',stand_win:'起立○',norm_win:'正解',fast_l
 /* ---------- 初期画面ナビゲーション ---------- */
 W.authScreen=s=>{
   ['authMenu','authJoin','authCreate','authHowto'].forEach(id=>$(id).classList.toggle('hidden',id!==s));
-  if(s==='authJoin'){W.joinBack()}
   if(s==='authCreate')setTimeout(()=>$('createEventTitle').focus(),50);
 };
 
@@ -275,7 +288,9 @@ W.addEventListener('DOMContentLoaded',()=>{
   const u=(new URLSearchParams(location.search).get('room')||'').replace(/\D/g,'').slice(0,4);
   if(u&&u!==roomId){['quiz_room_id','quiz_is_host','quiz_order','quiz_mode'].forEach(k=>LS.removeItem(k));roomId=null;isHost=false;myOrder=0}
   if(roomId&&(isHost||(mode==='mochi'?myOrder:pid)))return enter();
-  if(u){W.authScreen('authJoin');$('joinRoomId').value=u;W.lookupRoom()}
+  $('menuName').value=HANDLE();
+  if(u){$('joinRoomId').value=u;W.previewRoom()}
+  setTimeout(()=>{if(!$('authMenu').classList.contains('hidden'))($('menuName').value?(u?$('btnQuick'):$('joinRoomId')):$('menuName')).focus()},80);
 });
 
 /* ---------- ルーム作成 ---------- */
@@ -298,14 +313,14 @@ W.createRoom=async()=>{
 W.resumeHost=()=>{roomId=LS.quiz_host_last;mode=LS.quiz_host_mode||'quiz';isHost=true;LS.quiz_mode=mode;LS.quiz_room_id=roomId;LS.quiz_is_host='true';enter()};
 
 /* ---------- 参加（①ルーム番号 → ②ルームに合わせた入力欄） ---------- */
-W.joinBack=()=>{jr=null;$('joinStep1').classList.remove('hidden');$('joinStep2').classList.add('hidden');setTimeout(()=>$('joinRoomId').focus(),50)};
+W.joinBack=()=>{jr=null;W.authScreen('authMenu');setTimeout(()=>$('joinRoomId').focus(),50)};
 W.lookupRoom=async()=>{
   const id=$('joinRoomId').value.trim();
-  if(!/^\d{4}$/.test(id))return alert('4桁のルーム番号を入力してください');
+  if(!/^\d{4}$/.test(id)){alert('4桁のルーム番号を入力してください');$('joinRoomId').focus();return false}
   let md='quiz',snap;
   try{snap=await get(ref(db,`rooms/${id}`));if(!snap.exists()){md='mochi';snap=await get(ref(db,`motiyori_rooms/${id}`))}}
-  catch(e){return alert('通信に失敗しました。電波の良い場所でもう一度お試しください')}
-  if(!snap.exists())return alert('このルーム番号は見つかりませんでした。\n出題者に番号をもう一度確認してください');
+  catch(e){alert('通信に失敗しました。電波の良い場所でもう一度お試しください');return false}
+  if(!snap.exists()){alert('このルーム番号は見つかりませんでした。\n出題者に番号をもう一度確認してください');return false}
   jr={id,md,v:snap.val()};const mo=md==='mochi';
   $('jRoomNo').textContent=id;$('jMode').textContent=mo?'持ち寄りボード':'ボードクイズ';$('jTitle').textContent=jr.v.title||'';
   $('jPassBox').classList.toggle('hidden',!jr.v.pass);$('jOrderBox').classList.toggle('hidden',!mo);
@@ -318,9 +333,34 @@ W.lookupRoom=async()=>{
       return `<option value="${p.order}" ${used?'disabled':''} ${me?'selected':''}>#${p.order}　${esc(p.name)}${used?'（入室済み）':me?'（この端末）':''}</option>`}).join('');
     if(mine)W.pickOrder();
   }
-  $('joinStep1').classList.add('hidden');$('joinStep2').classList.remove('hidden');
-  /* 保存済みの名前があれば、そのまま「入室する」を押すだけでよい */
-  setTimeout(()=>{const n=$('joinPlayerName');if(jr.v.pass)$('joinRoomPass').focus();else if(!mo&&n.value)$('btnJoin').focus();else if(!mo)n.focus()},50);
+  return true;
+};
+/* トップ画面の「ルームに参加」：通常ボードでパスワードなしなら、そのまま入室。
+   パスワードや持ち寄りの「自分の番号」が必要なときだけ、もう1画面だけ聞く */
+let qjBusy=false;
+W.quickJoin=async()=>{
+  if(qjBusy)return;qjBusy=true;
+  try{
+    const name=clip12($('menuName').value.trim());
+    if(name)try{localStorage.quiz_handle=name}catch(e){}
+    if(!(await W.lookupRoom()))return;
+    const mo=jr.md==='mochi';
+    if(!mo){$('joinPlayerName').value=name;if(!name){alert('ニックネームを入力してください');$('menuName').focus();return}}
+    if(!mo&&!jr.v.pass)return await W.joinRoom();
+    W.authScreen('authJoin');
+    setTimeout(()=>{if(jr.v.pass)$('joinRoomPass').focus();else if(mo)$('joinOrderSel').focus()},50);
+  }finally{qjBusy=false}
+};
+/* 4桁そろったら、どのルームか（企画名）を下に表示 */
+let pvSeq=0;
+W.previewRoom=async()=>{
+  const id=$('joinRoomId').value,el=$('roomPrev'),my=++pvSeq;el.textContent='';
+  if(!/^\d{4}$/.test(id))return;
+  try{let s=await get(ref(db,`rooms/${id}/title`)),md='ボードクイズ';
+    if(!s.exists()){s=await get(ref(db,`motiyori_rooms/${id}/title`));md='持ち寄りボード'}
+    if(my!==pvSeq)return;
+    if(s.exists()){el.style.color='var(--yl)';el.textContent=`▶ ${s.val()}（${md}）`}else{el.style.color='var(--mg)';el.textContent='このルーム番号は見つかりません'}
+  }catch(e){}
 };
 W.pickOrder=()=>{
   const p=Object.values(jr?.v.players||{}).find(x=>x.order===+$('joinOrderSel').value);
@@ -363,7 +403,7 @@ W.leaveRoom=async()=>{
 };
 W.copyInvite=async()=>{
   /* URLは前後に何も付けず単独の行に置く（日本語が直後に続くと、アプリによってはリンクとして認識されない） */
-  const url=new URL(location.pathname.replace(/index\.html$/,''),location.origin);url.searchParams.set('room',roomId);url.searchParams.set('openExternalBrowser','1'); /* LINEで開くとき、LINE内ではなくいつものブラウザで開く */const u=url.href;
+  const url=new URL(location.pathname.replace(/index\.html$/,''),location.origin);url.searchParams.set('room',roomId);const u=url.href;
   const msg='もっとLIVEな、ボードクイズを楽しもう\n'+u+'\n';
   /* LINEは書式付き（HTML）で貼ると改行が消えて「楽しもうhttps://…」とつながり、リンクにならないことがあるので、普通の文字だけをコピーする */
   try{await navigator.clipboard.writeText(msg);toast('招待リンクをコピーしました')}
@@ -829,12 +869,22 @@ W.exportMatrixCSV=()=>{
 
   <!-- 最初の選択 -->
   <div id="authMenu" class="space-y-3.5">
-    <button onclick="authScreen('authJoin')" class="btn sel w-full py-5 text-lg flex flex-col items-center gap-1">
-      <span>ルームに参加する</span>
-      <span class="text-xs font-normal opacity-80">出題者から聞いた4桁の番号で入室</span>
-    </button>
-    <button onclick="authScreen('authCreate')" class="btn mg w-full py-5 text-lg flex flex-col items-center gap-1">
-      <span>ルームを作成する</span>
+    <!-- 入室は1画面：ニックネーム＋ルーム番号 → 参加 -->
+    <div class="pn space-y-3.5">
+      <div>
+        <label for="menuName" class="text-sm mu block mb-1">ニックネーム</label>
+        <input type="text" id="menuName" autocomplete="nickname" placeholder="表示名（全角12文字まで）" oninput="clip12in(this)" onkeydown="if(event.key==='Enter')quickJoin()" class="inp">
+      </div>
+      <div>
+        <label for="joinRoomId" class="text-sm mu block mb-1">ルーム番号（4桁）</label>
+        <input type="text" id="joinRoomId" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4);previewRoom()" onkeydown="if(event.key==='Enter')quickJoin()" class="inp num text-center text-3xl font-black tracking-widest">
+        <p id="roomPrev" class="text-xs font-bold mt-1.5 min-h-[1.1em] truncate"></p>
+      </div>
+      <button id="btnQuick" onclick="quickJoin()" class="btn sel w-full py-4 text-lg">ルームに参加</button>
+    </div>
+    <div class="flex items-center gap-3 text-xs mu font-bold"><span class="flex-1 h-px" style="background:#ffffff2e"></span>OR<span class="flex-1 h-px" style="background:#ffffff2e"></span></div>
+    <button onclick="authScreen('authCreate')" class="btn mg w-full py-3.5 text-base flex flex-col items-center gap-0.5">
+      <span>新しくルームを作成</span>
       <span class="text-xs font-normal opacity-80">出題者・GMとして企画を始める</span>
     </button>
     <button id="resumeBtn" onclick="resumeHost()" class="btn ghost w-full py-3.5 text-sm hidden">前回のホストルームを再開</button>
@@ -863,14 +913,7 @@ W.exportMatrixCSV=()=>{
       <b class="text-lg" style="color:var(--cy)">ルームに参加</b>
       <button onclick="authScreen('authMenu')" class="text-sm mu px-2 py-1">← 戻る</button>
     </div>
-    <div id="joinStep1" class="space-y-4">
-      <div>
-        <label class="text-sm mu block mb-1">ルーム番号（4桁）</label>
-        <input type="text" id="joinRoomId" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)" onkeydown="if(event.key==='Enter')lookupRoom()" class="inp num text-center text-3xl font-black tracking-widest">
-      </div>
-      <button onclick="lookupRoom()" class="btn sel w-full py-4 text-lg">次へ</button>
-    </div>
-    <div id="joinStep2" class="hidden space-y-4">
+    <div id="joinStep2" class="space-y-4">
       <div class="p-3 rounded-xl" style="background:#ffffff12;border:1px solid #ffffff33">
         <div class="text-xs mu">ROOM <span id="jRoomNo" class="num font-bold" style="color:var(--cy)"></span>　<span id="jMode" class="tag" style="color:var(--yl);margin-left:0"></span></div>
         <div id="jTitle" class="text-lg font-bold mt-1"></div>
