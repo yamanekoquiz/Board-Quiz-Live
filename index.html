@@ -203,7 +203,9 @@ select.inp option{background:#00113d;color:var(--tx)}
 body.pv main{display:flex;flex-direction:column;overflow:hidden!important;padding-top:10px;padding-bottom:6px}
 body.pv #playerView{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px}
 body.pv #playerView>*{margin:0!important;flex-shrink:0}
-body.pv #pCard{flex:1 1 0;min-height:150px}
+/* 問題カードは中身の高さだけ（短い問題なら背景が見える）。長いときは問題文の中だけスクロール。ボタンは下にそろえる */
+body.pv #pCard{flex:0 1 auto;min-height:0}
+body.pv #playerView>#pHint{margin-top:auto!important}
 /* 問題文は6行まで。それ以上は問題文だけスクロールし、A.はそのすぐ下 */
 body.pv #pQText{flex:0 1 auto;min-height:0;max-height:calc(1.625em * 6)}
 body.pv .credit{padding-bottom:4px}
@@ -640,7 +642,7 @@ function enter(){
 W.setTab=t=>{
   ['player','scoreboard','host'].forEach(n=>{$('tab-'+n).classList.toggle('on',n===t);$(n==='player'?'playerView':n==='scoreboard'?'scoreboardView':'hostView').classList.toggle('hidden',n!==t)});
   $('stickyMyBar').classList.toggle('hidden',t!=='scoreboard'||isHost);
-  document.body.classList.toggle('pv',t==='player'&&!isHost);
+  document.body.classList.toggle('pv',t==='player'&&!isHost);if(t==='player')fitQ();
 };
 
 /* 使っている最中にルームが消えたら（時間切れの自動削除など）トップに戻す */
@@ -743,11 +745,20 @@ function drawPlayer(){
   b.textContent=sb?'待機中':on?'採点できます':'締切済み';
   b.style.color=on?'var(--cy)':'var(--mu)';
   /* 問題文は長さに応じて文字を少し小さくし、100字程度までスクロールなしで見せる */
-  const ql=sb?0:(s.qText||'').length;$('pQText').style.fontSize=ql>70?'.97rem':ql>45?'1.06rem':'';
+  fitQ();
   drawWin();
   $('pHint').textContent=sb?'出題者が問題を表示すると、下のボタンで採点できます'
     :on?'正解を見て、自分の結果を1つ選んでください（押し直しOK）':'締め切られました。次の問題をお待ちください';
 }
+/* 問題・解答・解説の文字の大きさ：文字数に合わせて調整（長くても1行に17文字以上は入る大きさ）。短い解答は大きく */
+function fitQ(){
+  const q=$('pQText'),w=q.clientWidth;if(!w)return;
+  const rem=parseFloat(getComputedStyle(document.documentElement).fontSize),len=e=>(e.textContent||'').length,px=v=>v.toFixed(1)+'px';
+  const ql=len(q);q.style.fontSize=px(Math.min(1.35*rem,w/(ql>100?21:ql>60?19:17.5)));
+  const a=$('pAText'),aw=w-4*rem,al=len(a);a.style.fontSize=px(Math.min(1.9*rem,aw/(al<=6?8:al<=10?11:al<=14?14:17.5)));
+  const c=$('pCText'),cw=w-1.6*rem,cl=len(c);c.style.fontSize=px(Math.min(1.05*rem,cw/(cl>80?21:19)));
+}
+W.addEventListener('resize',()=>{if(document.body.classList.contains('pv'))fitQ()});
 W.submitAction=k=>{
   if(isHost||!pid||!state||state.status!=='answer')return;
   const q='q'+(state.qNum||1),pts={...DEF,...state.pointConfig}[k];

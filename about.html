@@ -62,7 +62,7 @@ header .btn{padding:8px 16px;font-size:.88rem;border-radius:10px}
 .mascot{position:relative;display:flex;justify-content:center}
 .mascot svg{width:min(86%,330px);overflow:visible;filter:drop-shadow(0 18px 30px #0008)}
 
-/* 猫（アプリのローディングと同じ） */
+/* 猫（ローディング画面と同じ） */
 .ld-board{animation:ldBob 1.6s ease-in-out infinite}
 .ld-cat{animation:ldBob 1.6s ease-in-out infinite;animation-delay:-.12s}
 .ld-tail{animation:ldTail 1.2s ease-in-out infinite alternate;transform-origin:148px 150px}
@@ -175,7 +175,7 @@ footer .cr b{color:var(--mg)}
       <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#001e62" stroke="#ffffff33"/><circle cx="29" cy="29" r="15" fill="none" stroke="#fff" stroke-width="7.5"/><path d="M36 36 L50 50" stroke="#c63527" stroke-width="9" stroke-linecap="round"/></svg>
       <span>BOARD QUIZ LIVE</span>
     </a>
-    <a class="btn pri" href="./">アプリを開く</a>
+    <a class="btn pri" href="./">開く</a>
   </div>
 </header>
 
@@ -224,10 +224,10 @@ footer .cr b{color:var(--mg)}
     <div class="wrap">
       <div class="rv">
         <div class="eyebrow">PROBLEM</div>
-        <h2>ボードクイズの集計、<br>大変じゃないですか？</h2>
+        <h2>ボードクイズの運営、<br>大変じゃないですか？</h2>
       </div>
       <div class="pains">
-        <div class="pain rv"><div class="q">📝</div><b>紙の得点表がたいへん</b><p>1問ごとに全員の○×を書いて、足し算して…。問題より集計に時間がかかる。</p></div>
+        <div class="pain rv"><div class="q">📺</div><b>問題を映すスクリーンがない</b><p>プロジェクターもモニターもない会場。問題や正解をみんなに見せるのがひと苦労。</p></div>
         <div class="pain rv"><div class="q">🙋</div><b>正解者を数えるのが手間</b><p>「正解の人、手を挙げて！」で数えて、少数正解のボーナスを計算して…。</p></div>
         <div class="pain rv"><div class="q">🏆</div><b>途中の順位がわからない</b><p>いま誰がトップ？ 盛り上がる途中経過を、すぐに見せられない。</p></div>
       </div>
@@ -240,10 +240,10 @@ footer .cr b{color:var(--mg)}
     <div class="wrap">
       <div class="rv">
         <div class="eyebrow">FEATURES</div>
-        <h2>集計はアプリに、<br>みんなはクイズに集中。</h2>
+        <h2>集計はおまかせ、<br>みんなはクイズに集中。</h2>
       </div>
       <div class="feats">
-        <div class="pn feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div><h3>スマホひとつで参加</h3><p>招待リンクを送るだけ。参加者はニックネームを入れてすぐに参加できます。アプリのインストールもアカウント登録もいりません。</p></div>
+        <div class="pn feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div><h3>スマホひとつで参加</h3><p>招待リンクを送るだけ。参加者はニックネームを入れてすぐに参加できます。インストールもアカウント登録もいりません。</p></div>
         <div class="pn feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd84d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>自動で集計・ランキング</h3><p>早押し・起立・通常の得点も、少数正解・単独正解のボーナスも自動で計算。順位はみんなの画面にリアルタイムで表示されます。</p></div>
         <div class="pn feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#ff5f4d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>主催者はPCで一望</h3><p>問題・正解・参加者の回答状況・ランキングを1画面に。問題はCSVで読み込めて、出題順の並べ替えもかんたん。</p></div>
         <div class="pn feat rv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg></div><h3>ルールに合わせて調整</h3><p>点数は正解0〜10点・誤答−10〜0点で自由に設定。早押し・起立を使わないルールなら、ボタンごと非表示にできます。</p></div>
@@ -315,7 +315,7 @@ footer .cr b{color:var(--mg)}
         <div class="pn step rv"><h3>招待リンクを送る</h3><p>「招待リンク」を押してLINEなどに貼り付け。参加者はリンクを開いて、ニックネームを入れて参加します。</p></div>
         <div class="pn step rv"><h3>出題して、みんなで採点</h3><p>問題を表示すると全員の画面へ。参加者が自分の結果を押して、締め切ればボーナスも順位も自動で反映。</p></div>
       </div>
-      <p class="mu" style="margin-top:22px;font-size:.9rem">くわしい使い方は、アプリのトップ画面の「はじめての方へ（使い方）」にまとめています。</p>
+      <p class="mu" style="margin-top:22px;font-size:.9rem">くわしい使い方は、Board Quiz Live のトップ画面「はじめての方へ（使い方）」にまとめています。</p>
     </div>
   </section>
 
@@ -327,7 +327,7 @@ footer .cr b{color:var(--mg)}
         <h2>よくある質問</h2>
       </div>
       <div class="faq rv">
-        <details><summary>無料で使えますか？</summary><p>はい、無料で使えます。アプリのインストールやアカウント登録もいりません。</p></details>
+        <details><summary>無料で使えますか？</summary><p>はい、無料で使えます。インストールやアカウント登録もいりません。</p></details>
         <details><summary>何人まで参加できますか？</summary><p>持ち寄りボードは2〜99人です。ボードクイズは数十人規模の企画を想定しています。</p></details>
         <details><summary>どんな端末で使えますか？</summary><p>ChromeやSafariなど、最新のブラウザが入ったスマホ・タブレット・パソコンで使えます。主催者はパソコン、参加者はスマホがおすすめです。</p></details>
         <details><summary>参加者の情報や問題はどこに残りますか？</summary><p>ルームに保存されるのは企画名・ニックネーム・得点・表示した問題だけです。ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除され、主催者はいつでもすぐに削除できます。読み込んだ問題リストは主催者の端末の中だけに保存されます。</p></details>
@@ -370,7 +370,7 @@ footer .cr b{color:var(--mg)}
 </main>
 
 <footer>
-  <div class="links"><a href="./">アプリを開く</a><a href="./#howto">使い方</a><a href="./#terms">利用規約</a><a href="https://forms.gle/XBi8YHeB9HMFTksG7" target="_blank" rel="noopener">お問い合わせ</a></div>
+  <div class="links"><a href="./">Board Quiz Live を開く</a><a href="./#howto">使い方</a><a href="./#terms">利用規約</a><a href="https://forms.gle/XBi8YHeB9HMFTksG7" target="_blank" rel="noopener">お問い合わせ</a></div>
   <p class="cr">produced by <b>yamaneko</b></p>
 </footer>
 
