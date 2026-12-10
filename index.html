@@ -269,6 +269,10 @@ body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
 .notice p{white-space:pre-line}
 .notice.warn{border-color:#ff5f4d99;background:#ff5f4d1a}.notice.warn b{color:var(--mg)}
 .stopped{opacity:.4;pointer-events:none}
+/* 観戦モードの切り替えボタン（得点カードの右端） */
+.wbtn{font-size:11px;font-weight:700;padding:5px 9px;border-radius:9px;border:1px solid #ffffff55;color:var(--mu);background:transparent;white-space:nowrap}
+.wbtn.on{border-color:var(--yl);color:var(--yl)}
+body.watch #btnScoreBox{display:none}
 .terms{font-size:.8rem}.terms b{display:block;color:#fff;margin-bottom:2px}.terms .howto li{margin-top:2px}
 .hwl{margin-top:6px;font-size:.8rem}
 .hwl li{margin-left:1.1em;list-style:disc;margin-top:3px}
@@ -346,10 +350,20 @@ body.host .ql{background:#101014!important;border-radius:6px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import {getDatabase,ref,set,update,onValue,push,get,increment,runTransaction,query,orderByChild,endAt,limitToFirst} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-const db=getDatabase(initializeApp({
+import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+const fbApp=initializeApp({
   apiKey:"AIzaSyDUU7lozGy9hWNajQdXelMNRW-swZDZQL0",authDomain:"ymnk-summer.firebaseapp.com",
   databaseURL:"https://ymnk-summer-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ymnk-summer",
-  storageBucket:"ymnk-summer.firebasestorage.app",messagingSenderId:"459197894294",appId:"1:459197894294:web:6ecd892c5359680425fcb7",measurementId:"G-ZWHMCXMQ6H"}));
+  storageBucket:"ymnk-summer.firebasestorage.app",messagingSenderId:"459197894294",appId:"1:459197894294:web:6ecd892c5359680425fcb7",measurementId:"G-ZWHMCXMQ6H"});
+const db=getDatabase(fbApp);
+/* ---------- 匿名ログイン ----------
+   画面には何も出さず、端末（ブラウザ）ごとに見えないIDをもらう。データベースのルールはこのIDで
+   「ルームを作った人だけが進行・削除できる」「参加者は自分のデータだけ書ける」を判定する。
+   ログインに失敗しても（匿名ログインが無効など）端末IDで動かす（ルールが厳しいと書き込みは失敗する） */
+let UID=null;
+const authReady=new Promise((res,rej)=>{let tried=false;const a=getAuth(fbApp);
+  onAuthStateChanged(a,u=>{if(u){UID=u.uid;res(u)}else if(!tried){tried=true;signInAnonymously(a).catch(rej)}});
+  setTimeout(()=>rej(new Error('auth timeout')),10000)});
 
 const W=window,$=id=>document.getElementById(id),LS=localStorage;
 /* 名前・企画名は「全角12文字」まで（半角は0.5文字として数える） */
@@ -359,8 +373,9 @@ const HANDLE=()=>{try{return localStorage.quiz_handle||''}catch(e){return ''}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v>0?'+'+v:v===0?'±0':''+v;
 const hash=async s=>{if(!s||!crypto.subtle)return s;return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('')};
-/* 端末ID：持ち寄りボードで「どの番号をどの端末が使っているか」を記録する */
-const DEV=LS.quiz_device_id||(LS.quiz_device_id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)));
+/* 端末ID：持ち寄りボードで「どの番号をどの端末が使っているか」を記録する。匿名ログインできたらそのIDに置きかえる */
+let DEV=LS.quiz_device_id||(LS.quiz_device_id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)));
+const ME=()=>UID||DEV;
 const DEF={use_fast:true,use_stand:true,fast_win:3,stand_win:2,norm_win:1,fast_lose:-3,stand_lose:-2,norm_lose:0,enable_bonus:true,solo_bonus:2,few_bonus:1,few_threshold:3};
 const one=s=>String(s).replace(/1/g,(m,i,x)=>x[i-1]==='T'?m:'<i class="d1">1</i>'); /* 同順位の「T1」はTに詰まるので寄せない */
 const LBL={fast_win:'早押し正解',fast_lose:'早押し誤答',stand_win:'起立正解',stand_lose:'起立誤答',norm_win:'通常正解',norm_lose:'通常誤答'};
@@ -411,8 +426,14 @@ W.addEventListener('DOMContentLoaded',async()=>{
      LINEのブラウザは前回の記録が残りやすく、別のルームの古い画面が出てしまっていた */
   const u=(new URLSearchParams(location.search).get('room')||'').replace(/\D/g,'').slice(0,4);
   if(u&&u!==roomId){['quiz_room_id','quiz_is_host','quiz_order','quiz_mode'].forEach(k=>LS.removeItem(k));roomId=null;isHost=false;myOrder=0}
+  /* 匿名ログインを待つ（失敗しても端末IDで続ける） */
+  const back=roomId&&(isHost||(mode==='mochi'?myOrder:pid));
+  if(back)ldOn('ルームに戻っています');
+  try{await authReady;DEV=UID}catch(e){console.warn('auth',e)}
+  /* ログインIDが変わっていたら（ブラウザのデータが消えた等）、前の参加データには書き込めないので入り直してもらう */
+  if(back&&!isHost&&mode!=='mochi'&&UID&&pid!==UID){LS.quiz_last_room=roomId;['quiz_room_id','quiz_is_host','quiz_order'].forEach(k=>LS.removeItem(k));roomId=null;ldOff()}
   /* 開き直したときは自動でルームに戻る（ローディングを出してから） */
-  if(roomId&&(isHost||(mode==='mochi'?myOrder:pid))){ldOn('ルームに戻っています');enter();await ldWait();ldOff();return}
+  else if(back){enter();await ldWait();ldOff();return}
   loadNotice();
   $('menuName').value=HANDLE();
   /* 招待リンクの番号、なければ前回いたルームの番号を入れておく */
@@ -438,7 +459,8 @@ const roomMeta=async p=>{const [c,a]=await Promise.all([get(ref(db,p+'/createdAt
 /* 期限切れのルームをまとめて掃除（失敗しても作成は続ける） */
 async function sweep(){
   const now=Date.now();
-  for(const root of ['rooms','motiyori_rooms'])for(const [k,t] of [['createdAt',now-MAX_AGE],['lastActive',now-IDLE]]){
+  /* ルールで「期限切れの範囲だけ」検索を許しているので、端末の時計のずれに備えて少し手前までにする */
+  for(const root of ['rooms','motiyori_rooms'])for(const [k,t] of [['createdAt',now-MAX_AGE-36e5],['lastActive',now-IDLE-36e5]]){
     try{const s=await get(query(ref(db,root),orderByChild(k),endAt(t),limitToFirst(30)));
       const u={};Object.entries(s.val()||{}).forEach(([id,v])=>{if(expired(v))u[`${root}/${id}`]=null});
       if(Object.keys(u).length)await update(ref(db),u);
@@ -459,7 +481,7 @@ W.createRoom=async()=>{
   if(crBusy||stopped)return;crBusy=true;
   if(newMode==='mochi'){const n=+$('createSize').value;if(!(n>=2&&n<=99)){crBusy=false;alert('参加人数（2〜99人）を入力してください');$('createSize').focus();return}}
   ldOn('ルームを準備しています');
-  try{
+  try{await authReady.catch(()=>{});
     let id,ex,tries=0;
     sweep();
     const live=async p=>{const m=await roomMeta(p);return !!m&&!expired(m)};
@@ -469,12 +491,14 @@ W.createRoom=async()=>{
     /* 古いルームが残っていれば消してから作る（同じ番号で別モードの古いルームに入ってしまわないように） */
     await update(ref(db),{[`rooms/${id}`]:null,[`motiyori_rooms/${id}`]:null}).catch(e=>console.warn(e));
     let pass=$('createRoomPass').value.trim();try{pass=await hash(pass)}catch(e){}
+    /* hostUid＝作った人。パスワードは「secret」（だれも読めない）に置き、参加者は合っているときだけ members に登録できる */
+    const sec={hostUid:ME(),...(pass?{hasPass:true,secret:pass}:{})};
     const mo=newMode==='mochi',title=clip12($('createEventTitle').value.trim())||(mo?'持ち寄りボード':'ボードクイズ企画'),now=Date.now();
     if(mo){
       const n=+$('createSize').value,pl={};
       for(let i=1;i<=n;i++)pl['p_'+i]={name:'No.'+i,order:i,totalPlus:0,totalMinus:0,score:0,currentPlus:0,currentMinus:0};
-      await set(ref(db,`motiyori_rooms/${id}`),{pass:pass||'',title,createdAt:now,lastActive:now,gameState:{currentSet:1,status:'standby'},players:pl});
-    }else await set(ref(db,`rooms/${id}`),{pass:pass||'',title,createdAt:now,lastActive:now,gameState:{status:'standby',qNum:1,qText:'',aText:'',cText:'',pointConfig:{...DEF}}});
+      await set(ref(db,`motiyori_rooms/${id}`),{...sec,title,createdAt:now,lastActive:now,gameState:{currentSet:1,status:'standby'},players:pl});
+    }else await set(ref(db,`rooms/${id}`),{...sec,title,createdAt:now,lastActive:now,gameState:{status:'standby',qNum:1,qText:'',aText:'',cText:'',pointConfig:{...DEF}}});
     /* 新しいルームは問題リストも空から（前のルームの問題を持ち越さない） */
     /* 旧版の共通保存は前回のルームの分として移してから消す */
     /* 前のルームの問題リストはこの端末から消す（共用PCに問題が残らないように） */
@@ -488,27 +512,47 @@ W.resumeHost=async()=>{roomId=LS.quiz_host_last;mode=LS.quiz_host_mode||'quiz';i
 
 /* ---------- 参加（①ルーム番号 → ②ルームに合わせた入力欄） ---------- */
 W.joinBack=()=>{jr=null;W.authScreen('authMenu');setTimeout(()=>$('joinRoomId').focus(),50)};
+/* ルームの情報を読む。企画名などはだれでも読めるが、進行・参加者は「パスワードなし／入室済み／主催者」のときだけ読める。
+   読めない部分は空のまま（パスワードを確認してから読み直す） */
+const tryGet=async p=>{try{return (await get(ref(db,p))).val()}catch(e){return undefined}};
+async function readRoom(p){
+  await authReady.catch(()=>{});
+  const [createdAt,lastActive,title,hasPass,hostUid,oldPass]=await Promise.all(['createdAt','lastActive','title','hasPass','hostUid','pass'].map(k=>tryGet(p+'/'+k)));
+  if(createdAt==null)return null;
+  const v={createdAt:+createdAt,lastActive:+lastActive||0,title:title||'',hasPass:!!hasPass||!!oldPass,hostUid:hostUid||null,oldPass:oldPass||null};
+  v.member=!v.hasPass||v.hostUid===ME()||!!(await tryGet(`${p}/members/${ME()}`));
+  /* ルールがまだ厳しくないときは secret が読めるので、画面側でもパスワードを確かめる */
+  v.secret=v.hasPass?((await tryGet(p+'/secret'))||v.oldPass||null):null;
+  await readInner(p,v);return v;
+}
+async function readInner(p,v){const [g,pl]=await Promise.all([tryGet(p+'/gameState'),tryGet(p+'/players')]);v.gameState=g||null;v.players=pl||null;v.inner=g!==undefined}
 W.lookupRoom=async()=>{
   const id=$('joinRoomId').value.trim();
   if(!/^\d{4}$/.test(id)){alert('4桁のルーム番号を入力してください');$('joinRoomId').focus();return false}
-  let md='quiz',snap;
-  try{snap=await get(ref(db,`rooms/${id}`));if(!snap.exists()){md='mochi';snap=await get(ref(db,`motiyori_rooms/${id}`))}}
+  let md='quiz',v;
+  try{v=await readRoom(`rooms/${id}`);if(!v){md='mochi';v=await readRoom(`motiyori_rooms/${id}`)}}
   catch(e){alert('通信に失敗しました。電波の良い場所でもう一度お試しください');return false}
-  if(snap.exists()&&expired(snap.val())){dropRoom(id);alert('このルームは時間切れで終了しました。\n出題者に新しいルーム番号を確認してください');return false}
-  if(!snap.exists()){alert('このルーム番号は見つかりませんでした。\n出題者に番号をもう一度確認してください');return false}
-  jr={id,md,v:snap.val()};const mo=md==='mochi';
+  if(v&&expired(v)){dropRoom(id);alert('このルームは時間切れで終了しました。\n出題者に新しいルーム番号を確認してください');return false}
+  if(!v){alert('このルーム番号は見つかりませんでした。\n出題者に番号をもう一度確認してください');return false}
+  jr={id,md,v};const mo=md==='mochi';
   $('jRoomNo').textContent=id;$('jMode').textContent=mo?'持ち寄りボード':'ボードクイズ';$('jTitle').textContent=jr.v.title||'';
   /* ルームの中身（人数・進み具合）を見せて、入る前に確認してもらう */
-  const gs=jr.v.gameState||{},pl=Object.values(jr.v.players||{}),st=gs.status||'standby';
-  $('jInfo').textContent=mo?`${pl.length}人で出題 ・ ${st==='standby'&&(gs.currentSet||1)===1?'開始前':`第${gs.currentSet||1}セット`}`+(jr.v.pass?' ・ パスワードあり':'')
-    :`参加者 ${pl.length}人 ・ ${st==='standby'&&(gs.qNum||1)===1?'開始前':`第${gs.qNum||1}問`}`+(jr.v.pass?' ・ パスワードあり':'');
+  drawJoinInfo();
   $('joinRoomPass').value='';
-  $('jPassBox').classList.toggle('hidden',!jr.v.pass);$('jOrderBox').classList.toggle('hidden',!mo);
-  $('jNameLbl').textContent='ニックネーム';
-  $('joinPlayerName').value=HANDLE();$('joinPlayerName').placeholder='表示名を入力';
-  if(mo)$('joinOrderSel').innerHTML=orderOpts(jr.v.players);
   return true;
 };
+/* 確認画面の中身（パスワード付きで、まだ確認していないときは人数などは出さない） */
+function drawJoinInfo(){
+  const v=jr.v,mo=jr.md==='mochi';
+  const gs=v.gameState||{},pl=Object.values(v.players||{}),st=gs.status||'standby',pw=v.hasPass?' ・ パスワードあり':'';
+  $('jInfo').textContent=!v.inner?'パスワードを入れると入室できます':mo?`${pl.length}人で出題 ・ ${st==='standby'&&(gs.currentSet||1)===1?'開始前':`第${gs.currentSet||1}セット`}`+pw
+    :`参加者 ${pl.length}人 ・ ${st==='standby'&&(gs.qNum||1)===1?'開始前':`第${gs.qNum||1}問`}`+pw;
+  /* 観戦モードが使えるボードクイズなら「観戦として入る」を出す（入室済みの人は今の状態を初期値に） */
+  const aw=!mo&&!!gs.pointConfig?.allow_watch;$('jWatchBox').classList.toggle('hidden',!aw);$('joinWatch').checked=aw&&!!v.players?.[ME()]?.watch;
+  $('jPassBox').classList.toggle('hidden',v.member);$('jOrderBox').classList.toggle('hidden',!(mo&&v.inner));
+  $('jNameLbl').textContent='ニックネーム';
+  if(mo&&v.inner)$('joinOrderSel').innerHTML=orderOpts(v.players);
+}
 /* 持ち寄り：出題順の番号を選ぶ（名前は各自のニックネーム）。入室済みの番号は選べない */
 const unnamedP=p=>!p||/^No\.\d+$/.test(p.name||'');
 function orderOpts(players){
@@ -527,12 +571,12 @@ W.quickJoin=async()=>{
     if(name)try{localStorage.quiz_handle=name}catch(e){}
     if(!(await W.lookupRoom()))return;
     /* 自分が主催したルームの番号なら、主催者として戻る */
-    if(jr.id===LS.quiz_host_last){LS.quiz_host_mode=jr.md;return W.resumeHost()}
+    if(jr.v.hostUid?jr.v.hostUid===ME():jr.id===LS.quiz_host_last){LS.quiz_host_mode=jr.md;LS.quiz_host_last=jr.id;LS.quiz_host_ts=jr.v.createdAt;return W.resumeHost()}
     const mo=jr.md==='mochi';
     $('joinPlayerName').value=name;if(!name){alert('ニックネームを入力してください');$('menuName').focus();return}
     $('jNameBox').classList.add('hidden'); /* トップで入力済みなので2画面目では聞かない */
     W.authScreen('authJoin');
-    setTimeout(()=>{if(jr.v.pass)$('joinRoomPass').focus();else if(mo)$('joinOrderSel').focus()},50);
+    setTimeout(()=>{if(!jr.v.member)$('joinRoomPass').focus();else if(mo)$('joinOrderSel').focus()},50);
   }finally{qjBusy=false}
 };
 /* 4桁そろったら、どのルームか（企画名）を下に表示 */
@@ -540,6 +584,7 @@ let pvSeq=0;
 W.previewRoom=async()=>{
   const id=$('joinRoomId').value,el=$('roomPrev'),my=++pvSeq;el.textContent='';
   if(!/^\d{4}$/.test(id))return;
+  await authReady.catch(()=>{});if(my!==pvSeq)return;
   try{let p=`rooms/${id}`,s=await get(ref(db,p+'/title')),md='ボードクイズ';
     if(!s.exists()){p=`motiyori_rooms/${id}`;s=await get(ref(db,p+'/title'));md='持ち寄りボード'}
     const gone=s.exists()&&expired(await roomMeta(p));
@@ -554,8 +599,18 @@ W.joinRoom=async()=>{if(jnBusy)return;jnBusy=true;try{await doJoin()}catch(e){co
 /* 入力の確認が済んでから、ローディングを出して入室処理。途中で止まったら（番号が埋まっていた等）ローディングを閉じて知らせる */
 const ldAlert=m=>{ldOff();alert(m)};
 async function doJoin(){
-  if(!jr)return;const {id,md,v}=jr;let name=clip12($('joinPlayerName').value.trim());
-  if(v.pass&&v.pass!==await hash($('joinRoomPass').value.trim()))return alert('パスワードが違います');
+  if(!jr)return;const {id,md,v}=jr;let name=clip12($('joinPlayerName').value.trim());const RP=`${md==='mochi'?'motiyori_rooms':'rooms'}/${id}`;
+  /* パスワード：members に「合っているハッシュ」を書けたら入室済みになる（違うとルールではじかれる） */
+  if(!v.member){
+    const pw=$('joinRoomPass').value.trim();if(!pw)return alert('パスワードを入力してください');
+    const h=await hash(pw);
+    if(v.secret&&v.secret!==h)return alert('パスワードが違います');
+    try{await set(ref(db,`${RP}/members/${ME()}`),h)}catch(e){return alert('パスワードが違います')}
+    v.member=true;
+    /* 中身を読み直す。持ち寄りで番号の一覧がまだなら、選んでからもう一度押してもらう */
+    const had=v.inner;await readInner(RP,v);drawJoinInfo();
+    if(md==='mochi'&&!had){toast('パスワードOK。出題順の番号を選んでください');$('joinOrderSel').focus();return}
+  }
   if(md==='mochi'){
     const o=+$('joinOrderSel').value;if(!o)return alert('出題順の番号を選んでください');
     if(!name)return alert('ニックネームを入力してください');
@@ -573,9 +628,11 @@ async function doJoin(){
   }else{
     if(!name)return alert('名前を入力してください');
     ldOn('ルームに入っています');
-    if(!pid){pid=push(ref(db,`rooms/${id}/players`)).key;LS.quiz_player_id=pid}
+    /* 参加者のデータの場所＝ログインID（ルールで「自分の場所だけ書ける」にするため） */
+    pid=ME();LS.quiz_player_id=pid;
     const ex=(await get(ref(db,`rooms/${id}/players/${pid}`))).exists();
-    await (ex?update:set)(ref(db,`rooms/${id}/players/${pid}`),ex?{name}:{name,score:0});
+    const wt=!!v.gameState?.pointConfig?.allow_watch&&$('joinWatch').checked;
+    await (ex?update:set)(ref(db,`rooms/${id}/players/${pid}`),ex?{name,watch:wt||null}:{name,score:0,...(wt?{watch:true}:{})});
   }
   if(name)try{localStorage.quiz_handle=name}catch(e){}
   mode=md;roomId=id;isHost=false;LS.quiz_mode=md;LS.quiz_room_id=id;LS.quiz_is_host='false';LS.quiz_room_ts=v.createdAt||'';enter();await ldWait();ldOff();
@@ -641,7 +698,7 @@ function enter(){
 }
 W.setTab=t=>{
   ['player','scoreboard','host'].forEach(n=>{$('tab-'+n).classList.toggle('on',n===t);$(n==='player'?'playerView':n==='scoreboard'?'scoreboardView':'hostView').classList.toggle('hidden',n!==t)});
-  $('stickyMyBar').classList.toggle('hidden',t!=='scoreboard'||isHost);
+  $('stickyMyBar').classList.toggle('hidden',t!=='scoreboard'||isHost||amWatch());
   document.body.classList.toggle('pv',t==='player'&&!isHost);if(t==='player')fitQ();
 };
 
@@ -689,15 +746,16 @@ function bind(){
       hostInit=true;cfg={...DEF,...st.pointConfig};drawSteppers();
       const n=Math.min(999,st.status==='closed'?st.qNum+1:st.qNum);$('hostQNum').value=n;loadQ(n-1);
     }
-    drawPlayer();progress();hl();
+    drawPlayer();progress();hl();drawWatch();
     if(prev&&prev.status!=='answer'&&st.status==='answer'){const e=$('pQText');e.classList.remove('glitch');void e.offsetWidth;e.classList.add('glitch')}
     /* 締め切った瞬間に、ボーナスがあれば全員の画面に表示 */
     if(prev&&prev.status==='answer'&&st.status==='closed'&&st.result?.bonus)showBonus(st.result,st.qNum);
     if(isHost){drawHostBtns();botSim();drawHostRank();drawList()}
-  });
+  },()=>{if(state)roomGone()}); /* 読めなくなった＝ルームが消えた */
   onValue(ref(db,`${R()}/players`),s=>{
     players=s.val()||{};
-    const L=Object.entries(players).map(([id,d])=>({id,...d,score:d.score||0})).sort((a,b)=>b.score-a.score);
+    /* 観戦中の人はランキング・集計に入れない */
+    const L=Object.entries(players).filter(([,d])=>!d.watch).map(([id,d])=>({id,...d,score:d.score||0})).sort((a,b)=>b.score-a.score);
     L.forEach((p,i)=>p.rank=i&&p.score===L[i-1].score?L[i-1].rank:i+1);
     L.forEach(p=>p.tie=L.filter(x=>x.rank===p.rank).length>1);
     const me=L.find(p=>p.id===pid);
@@ -712,19 +770,55 @@ function bind(){
       <span class="text-base font-bold truncate">${esc(p.name)}${p.id===pid&&!isHost?'<span class="tag" style="color:var(--cy)">YOU</span>':''}${p.isBot?'<span class="tag mu">BOT</span>':''}</span></div>
       <span class="num text-2xl font-black shrink-0" style="color:${p.score>0?'var(--cy)':p.score<0?'var(--mg)':'var(--mu)'}">${one(p.score)}</span></div>`).join('')
       :'<p class="text-sm mu text-center py-6">まだ参加者がいません</p>';
-    progress();hl();
+    progress();hl();drawWatch();if(isHost)drawWatchMgr();
   });
 }
+/* ---------- 観戦モード（ボードクイズ） ----------
+   主催者が［設定］で使うかどうかを決める。切り替えられるのは本人と主催者だけ */
+const actives=()=>Object.values(players).filter(p=>!p.watch);
+const watchOK=()=>!!(state?.pointConfig?.allow_watch);
+const amWatch=()=>!isHost&&!!players[pid]?.watch;
+function drawWatch(){
+  const w=amWatch(),ok=watchOK();
+  document.body.classList.toggle('watch',w);
+  if(!isHost){
+    $('pScoreIn').classList.toggle('hidden',w);$('pWatchIn').classList.toggle('hidden',!w);
+    const b=$('btnWatch');b.classList.toggle('hidden',!(ok||w));b.textContent=w?'参加に戻る':'観戦する';b.classList.toggle('on',w);
+    if(w)$('pHint').textContent='観戦中：問題とランキングを見られます（得点は記録しません）';
+    $('stickyMyBar').classList.toggle('hidden',w||!$('tab-scoreboard').classList.contains('on'));
+  }
+  const ws=Object.values(players).filter(p=>p.watch);
+  $('hostWatch').classList.toggle('hidden',!ws.length);
+  $('hostWatch').innerHTML=ws.length?`👀 観戦 <b class="num text-white">${ws.length}</b>人：${ws.map(p=>esc(p.name)).join('、')}`:'';
+}
+W.toggleWatch=async()=>{
+  if(isHost||!pid||!players[pid])return;const w=!players[pid].watch;
+  if(w&&!watchOK())return toast('このルームでは観戦モードは使えません');
+  await update(ref(db,`${R()}/players/${pid}`),{watch:w||null});toast(w?'観戦モードにしました':'参加に戻りました');
+};
+W.hostWatch=(id,on)=>update(ref(db,`${R()}/players/${id}`),{watch:on||null});
+function drawWatchMgr(){
+  const box=$('watchMgr');if(!box)return;
+  const L=Object.entries(players).filter(([,p])=>!p.isBot).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
+  box.classList.toggle('hidden',!cfg.allow_watch);
+  box.innerHTML=L.length?L.map(([id,p])=>`<div class="flex justify-between items-center gap-2 text-sm py-1"><span class="truncate">${esc(p.name)}</span><button class="btn sm ${p.watch?'sel':''}" onclick="hostWatch('${id}',${!p.watch})">${p.watch?'観戦中':'参加中'}</button></div>`).join('')
+    :'<p class="text-xs mu">まだ参加者がいません</p>';
+}
+W.toggleAllowWatch=async on=>{
+  cfg.allow_watch=on;drawSteppers();sync();
+  /* 使わない設定にしたら、観戦中の人を全員参加に戻す */
+  if(!on){const u={};Object.entries(players).forEach(([id,p])=>{if(p.watch)u[`${R()}/players/${id}/watch`]=null});if(Object.keys(u).length)await update(ref(db),u)}
+};
 function progress(){
-  if(!state)return;const k='q'+(state.qNum||1),n=Object.keys(players).length;
-  const d=Object.values(players).filter(p=>p.history?.[k]?.action).length,pc=n?Math.round(d/n*100):0;
+  if(!state)return;const k='q'+(state.qNum||1),A=actives(),n=A.length;
+  const d=A.filter(p=>p.history?.[k]?.action).length,pc=n?Math.round(d/n*100):0;
   $('hostSubmissionText').textContent=`採点済 ${d}/${n}人`;$('hostProgressBar').style.width=pc+'%';
   $('playerSubmissionText').textContent=`${d} / ${n}人`;$('playerProgressBar').style.width=pc+'%';drawWin();
 }
 /* 正解者は人数のみ（問題番号の横） */
 function drawWin(){
   const w=$('pWin');if(!w||!state)return;const sb=state.status==='standby';w.classList.toggle('hidden',sb);if(sb)return;
-  const k='q'+state.qNum,n=state.status==='closed'&&state.result?state.result.n||0:Object.values(players).filter(p=>WINS.includes(p.history?.[k]?.action)).length;
+  const k='q'+state.qNum,n=state.status==='closed'&&state.result?state.result.n||0:actives().filter(p=>WINS.includes(p.history?.[k]?.action)).length;
   w.querySelector('b').textContent=n;
 }
 function hl(){
@@ -760,7 +854,7 @@ function fitQ(){
 }
 W.addEventListener('resize',()=>{if(document.body.classList.contains('pv'))fitQ()});
 W.submitAction=k=>{
-  if(isHost||!pid||!state||state.status!=='answer')return;
+  if(isHost||!pid||!state||state.status!=='answer'||amWatch())return;
   const q='q'+(state.qNum||1),pts={...DEF,...state.pointConfig}[k];
   const h={...(players[pid]?.history||{}),[q]:{action:k,pts}};
   update(ref(db),{[`${R()}/players/${pid}/history/${q}`]:{action:k,pts},
@@ -835,7 +929,7 @@ function drawHostBtns(){
 }
 async function bonuses(q){
   const k='q'+q,ps=(await get(ref(db,`${R()}/players`))).val()||{};
-  const win=Object.values(ps).filter(p=>WINS.includes(p.history?.[k]?.action)),n=win.length;
+  const win=Object.values(ps).filter(p=>!p.watch&&WINS.includes(p.history?.[k]?.action)),n=win.length;
   let b=0,t='';
   if(cfg.enable_bonus){
     if(n===1&&cfg.solo_bonus>0){b=cfg.solo_bonus;t='単独正解ボーナス'}
@@ -843,7 +937,7 @@ async function bonuses(q){
   }
   const u={},names=[];
   Object.entries(ps).forEach(([id,p])=>{
-    const h=p.history||{},e=h[k];if(!e||e.action==='void')return;
+    const h=p.history||{},e=h[k];if(!e||e.action==='void'||p.watch)return;
     const isW=b>0&&WINS.includes(e.action),pts=(e.pts||0)-(e.bonusPts||0)+(isW?b:0),base=`${R()}/players/${id}/`;
     if(isW)names.push(p.name);
     u[base+`history/${k}/pts`]=pts;u[base+`history/${k}/bonus`]=isW?t:null;u[base+`history/${k}/bonusPts`]=isW?b:null;
@@ -912,15 +1006,18 @@ function drawSteppers(){
   $('stepWrap').innerHTML=`<div class="space-y-2"><b class="hd text-sm">参加者に出すボタン</b>
     <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-sm"><label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${cfg.use_fast?'checked':''} onchange="toggleUse('use_fast',this.checked)">早押し</label>
     <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" ${cfg.use_stand?'checked':''} onchange="toggleUse('use_stand',this.checked)">起立</label></div>
-    <p class="text-xs mu">チェックを外すと、参加者の画面からその正解・誤答ボタンが消えます。点数は正解・ボーナスが0〜10、誤答が−10〜0の範囲で設定できます</p></div>`+GROUPS.map(([g,rows],i)=>`<div class="space-y-2.5 pt-2.5 border-t border-[#1c2b5a]">
+    <p class="text-xs mu">チェックを外すと、参加者の画面からその正解・誤答ボタンが消えます。点数は正解・ボーナスが0〜10、誤答が−10〜0の範囲で設定できます</p></div>
+    <div class="space-y-2 pt-2.5 border-t border-[#1c2b5a]"><label class="flex items-center gap-1.5 cursor-pointer text-sm font-bold"><input type="checkbox" ${cfg.allow_watch?'checked':''} onchange="toggleAllowWatch(this.checked)">観戦モードを使う</label>
+    <p class="text-xs mu">ランキングには入らず、問題とランキングだけを見られるモードです。切り替えられるのは本人と主催者（下の一覧）だけです。オフにすると全員が参加に戻ります</p>
+    <div id="watchMgr" class="hidden max-h-48 overflow-y-auto pr-1"></div></div>`+GROUPS.map(([g,rows],i)=>`<div class="space-y-2.5 pt-2.5 border-t border-[#1c2b5a]">
     <div class="flex justify-between items-center"><b class="hd text-sm">${g}</b>${i===2?`<label class="text-sm mu flex items-center gap-1.5"><input type="checkbox" ${cfg.enable_bonus?'checked':''} onchange="toggleBonus(this.checked)">有効</label>`:''}</div>
     <div id="${i===2?'bonusBox':'g'+i}" class="space-y-2.5 ${i===2&&!cfg.enable_bonus?'opacity-40':''}">${rows.map(([k,l])=>`<div class="flex justify-between items-center text-sm ${off(k)?'opacity-40':''}"><span>${l}</span>
     <div class="flex items-center gap-2"><button class="btn sm" onclick="stepValue('${k}',-1)">−</button><b id="v_${k}" class="num text-lg w-10 text-center">${cfg[k]}</b><button class="btn sm" onclick="stepValue('${k}',1)">＋</button></div></div>`).join('')}</div></div>`).join('');
+  drawWatchMgr();
 }
 const sync=()=>roomId&&update(ref(db,`${R()}/gameState`),{pointConfig:cfg});
 W.stepValue=(k,d)=>{cfg[k]=clampPt(k,(cfg[k]||0)+d);$('v_'+k).textContent=cfg[k];sync()};
-W.toggleUse=(k,on)=>{cfg[k]=on;drawSteppers();sync()};
-W.toggleBonus=on=>{cfg.enable_bonus=on;$('bonusBox').classList.toggle('opacity-40',!on);sync()};
+W.toggleUse=(k,on)=>{cfg[k]=on;drawSteppers();sync()};W.toggleBonus=on=>{cfg.enable_bonus=on;$('bonusBox').classList.toggle('opacity-40',!on);sync()};
 
 /* ---------- CSV ---------- */
 function parseRows(t){
@@ -1047,7 +1144,7 @@ let mxOn=false;
 W.openScore=()=>{mxOn=true;$('mxScreen').classList.remove('hidden');drawMatrix()};
 W.closeScore=()=>{mxOn=false;$('mxScreen').classList.add('hidden')};
 function bindMochi(){
-  onValue(ref(db,`${R()}/gameState`),s=>{if(!s.exists()&&mS.currentSet)return roomGone();const n=s.val()||{currentSet:1,status:'standby'};if(n.currentSet!==mS.currentSet)mH=[];mS=n;drawMochi()});
+  onValue(ref(db,`${R()}/gameState`),s=>{if(!s.exists()&&mS.currentSet)return roomGone();const n=s.val()||{currentSet:1,status:'standby'};if(n.currentSet!==mS.currentSet)mH=[];mS=n;drawMochi()},()=>{if(mS.currentSet)roomGone()});
   onValue(ref(db,`${R()}/players`),s=>{mP=s.val()||{};drawMochi();drawClaims();
     if(isHost&&document.activeElement!==$('rosterText'))$('rosterText').value=mList().map(p=>`${p.order},${p.name}`).join('\n');
     if(mxOn)drawMatrix()});
@@ -1326,6 +1423,7 @@ W.exportMatrixCSV=()=>{
           <dt>LINEで開くと前の画面が出る</dt><dd>招待リンクから開けば、その招待先のルームが優先されます。</dd>
           <dt>名前を変えたい</dt><dd>いったん退出して、新しい名前で同じルームに入り直してください（得点は残ります）。ニックネームは全角12文字（半角24文字）までです。</dd>
           <dt>持ち寄りでスマホを替えたい</dt><dd>主催者（GM）に「入室中の端末」の解除をお願いして、新しいスマホで同じ番号を選んでください。</dd>
+          <dt>見るだけで参加したい（ボードクイズ）</dt><dd>主催者が観戦モードを使う設定にしていれば、入るときに「観戦として入る」を選ぶか、得点の右の「観戦する」で切り替えられます。ランキングには入りません。</dd>
           <dt>電波が悪い</dt><dd>通信が切れると画面上に赤い表示が出ます。つながると自動で反映されます。</dd>
         </dl>
       </div>
@@ -1346,7 +1444,7 @@ W.exportMatrixCSV=()=>{
         <div class="grid grid-cols-3 gap-1 text-xs text-center">
           <span class="hwc">早押し<br><b>+3 / −3</b></span><span class="hwc">起立<br><b>+2 / −2</b></span><span class="hwc">通常<br><b>+1 / ±0</b></span>
         </div>
-        <p class="text-xs mu mt-1.5">正解者が1人なら単独ボーナス +2、3人以下なら少数ボーナス +1。早押し・起立を使わないルールなら、［設定］でそのボタンを非表示にできます。</p>
+        <p class="text-xs mu mt-1.5">正解者が1人なら単独ボーナス +2、3人以下なら少数ボーナス +1。早押し・起立を使わないルールなら、［設定］でそのボタンを非表示にできます。［設定］で「観戦モード」をオンにすると、ランキングに入らず問題と順位だけを見る参加のしかたも選べます。</p>
       </div>
       <div class="hw"><b class="hwt" style="color:var(--mg)">■ 持ち寄りボード</b>
         <p class="text-xs mu">参加者が順番に出題。出題者以外が、自分の正解・誤答の数を記録します</p>
@@ -1404,7 +1502,7 @@ W.exportMatrixCSV=()=>{
       <div><b>第3条（禁止事項）</b><p>次の行為を禁止します。</p>
         <ol class="howto"><li>法令または公序良俗に反する行為。</li><li>他人の著作権・肖像権・プライバシーなどの権利を侵害する行為。</li><li>誹謗中傷、差別的・わいせつな表現をニックネームや問題に使う行為。</li><li>他人になりすます行為、他人の個人情報を掲載する行為。</li><li>不正アクセスや、サーバーに過度な負荷をかけるなど、本サービスの運営を妨げる行為。</li><li>その他、運営者が不適切と判断する行為。</li></ol></div>
       <div><b>第4条（データの取り扱い）</b>
-        <ol class="howto"><li>ルームには、企画名・ニックネーム・得点・表示した問題と、端末を見分けるためのランダムな番号が保存されます。保存先はGoogle LLCが提供するFirebaseです。</li><li>メールアドレス・氏名などの個人情報の登録は求めません。ニックネームに本名などを使う場合は、利用者の判断で行ってください。</li><li>主催者が読み込んだ問題リストは、主催者の端末（ブラウザ）の中だけに保存されます。</li><li>運営者が、利用者の企画名・問題・ニックネーム等の情報を取得・利用することはありません。これらの情報は、画面への表示と得点の集計のためだけに使われます。</li><li>ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除されます。主催者はいつでもルームを削除できます。</li><li>ニックネームなど、端末に保存された情報は、ブラウザのデータを削除すると消えます。</li><li>画面の表示のため、外部のサービス（Google Fontsなど）からフォント等を読み込んでいます。</li></ol></div>
+        <ol class="howto"><li>ルームには、企画名・ニックネーム・得点・表示した問題と、端末を見分けるためのランダムな番号が保存されます。保存先はGoogle LLCが提供するFirebaseです。不正な書き換えを防ぐため、端末ごとにFirebaseの匿名ID（個人を特定する情報は含みません）を発行し、ルームを作った人だけが進行・削除でき、参加者は自分のデータだけを書き換えられるようにしています。パスワードはそのまま保存せず、変換した値を誰も読めない場所に保存します。</li><li>メールアドレス・氏名などの個人情報の登録は求めません。ニックネームに本名などを使う場合は、利用者の判断で行ってください。</li><li>主催者が読み込んだ問題リストは、主催者の端末（ブラウザ）の中だけに保存されます。</li><li>運営者が、利用者の企画名・問題・ニックネーム等の情報を取得・利用することはありません。これらの情報は、画面への表示と得点の集計のためだけに使われます。</li><li>ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除されます。主催者はいつでもルームを削除できます。</li><li>ニックネームなど、端末に保存された情報は、ブラウザのデータを削除すると消えます。</li><li>画面の表示のため、外部のサービス（Google Fontsなど）からフォント等を読み込んでいます。</li></ol></div>
       <div><b>第5条（免責）</b>
         <ol class="howto"><li>本サービスは現状のまま提供され、正確性・継続性・特定の目的への適合性を保証しません。</li><li>通信障害・不具合・データの消失、利用者どうしのトラブルなどにより生じた損害について、運営者は、故意または重大な過失による場合を除き、責任を負いません。</li><li>大会など結果が重要な場面では、紙などの予備の記録も用意することをおすすめします。</li></ol></div>
       <div><b>第6条（サービスの変更・停止）</b><p>運営者は、予告なく本サービスの内容を変更し、または提供を停止・終了することがあります。</p></div>
@@ -1440,6 +1538,7 @@ W.exportMatrixCSV=()=>{
         <label class="text-sm mu block mb-1">パスワード</label>
         <input type="password" id="joinRoomPass" placeholder="出題者から聞いたパスワード" onkeydown="if(event.key==='Enter')joinRoom()" class="inp">
       </div>
+      <label id="jWatchBox" class="hidden flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" id="joinWatch">観戦として入る（ランキングには入りません）</label>
       <div class="grid grid-cols-2 gap-2.5">
         <button onclick="joinBack()" class="btn ghost py-3.5 text-base">入らない</button>
         <button id="btnJoin" onclick="joinRoom()" class="btn sel py-3.5 text-base">入る</button>
@@ -1513,15 +1612,18 @@ W.exportMatrixCSV=()=>{
     <!-- スマホ1画面に「得点・問題・ボタン」を収める。長い問題文はカード内だけスクロール -->
     <div id="playerView" class="space-y-3">
       <div id="pScore" class="pn !py-2.5 flex items-center gap-4">
-        <div class="flex items-baseline gap-1.5 shrink-0">
+        <div id="pScoreIn" class="flex items-baseline gap-1.5 shrink-0">
           <span class="text-xs mu font-bold">得点</span>
           <span id="myCurrentScore" class="hd text-4xl font-black leading-none">0</span>
           <span class="num text-xs mu font-bold">pts</span>
         </div>
+        <!-- 観戦中は得点のかわりに表示 -->
+        <div id="pWatchIn" class="hidden shrink-0 leading-tight"><b class="text-base" style="color:var(--yl)">観戦中</b><div class="text-[10px] mu">ランキング外</div></div>
         <div class="flex-1 min-w-0 space-y-1">
-          <div class="flex justify-between text-[11px] mu"><span>みんなの採点</span><span id="playerSubmissionText" class="num font-bold text-white">0 / 0人</span></div>
+          <div class="flex justify-between gap-1.5 text-[11px] mu"><span class="truncate">みんなの採点</span><span id="playerSubmissionText" class="num font-bold text-white whitespace-nowrap">0 / 0人</span></div>
           <div class="bar"><i id="playerProgressBar"></i></div>
         </div>
+        <button id="btnWatch" onclick="toggleWatch()" class="hidden wbtn shrink-0">観戦する</button>
       </div>
 
       <div id="pCard" class="pn mg !py-3 flex flex-col gap-2.5">
@@ -1602,6 +1704,7 @@ W.exportMatrixCSV=()=>{
           <div id="hostTally" class="tally flex gap-3 text-xs font-bold"></div>
         </div>
         <div id="hostRankList" class="max-h-96 overflow-y-auto"></div>
+        <div id="hostWatch" class="hidden px-4 py-2.5 border-t border-[#1e3066] text-xs mu shrink-0"></div>
       </div>
     </div>
 
