@@ -180,6 +180,7 @@ footer .cr b{color:var(--mg)}
 .chk div{display:flex;gap:10px;font-size:.92rem;color:var(--mu)}
 .chk div::before{content:'✓';flex:none;width:22px;height:22px;border-radius:6px;background:#4ee59a22;color:#4ee59a;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:.8rem;margin-top:2px}
 .chk b{color:var(--tx)}
+.gcard{text-decoration:none;display:flex;flex-direction:column;transition:.15s}.gcard:hover{transform:translateY(-3px);border-color:#ffffff55}.gcard .tag{align-self:flex-start}.gcard .go{margin-top:auto;padding-top:16px;font-weight:700;color:var(--yl)}
 #lb{position:fixed;inset:0;z-index:50;background:#000d;display:none;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
 #lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px #000}
 
@@ -211,7 +212,7 @@ footer .cr b{color:var(--mg)}
       <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#001e62" stroke="#ffffff33"/><circle cx="29" cy="29" r="15" fill="none" stroke="#fff" stroke-width="7.5"/><path d="M36 36 L50 50" stroke="#c63527" stroke-width="9" stroke-linecap="round"/></svg>
       <span>BOARD QUIZ LIVE</span>
     </a>
-    <span style="display:flex;gap:14px;align-items:center"><a href="#host" class="mu" style="font-size:.85rem;font-weight:700;text-decoration:none">主催者ガイド</a><a class="btn pri" href="./">開く</a></span>
+    <span style="display:flex;gap:14px;align-items:center"><a href="guide.html" class="mu" style="font-size:.85rem;font-weight:700;text-decoration:none">使い方ガイド</a><a class="btn pri" href="./">開く</a></span>
   </div>
 </header>
 
@@ -337,134 +338,31 @@ footer .cr b{color:var(--mg)}
         <div class="pn step rv"><h3>招待リンクを送る</h3><p>「招待リンク」を押してLINEなどに貼り付け。参加者はリンクを開いて、ニックネームを入れて参加します。</p></div>
         <div class="pn step rv"><h3>出題して、みんなで採点</h3><p>問題を表示すると全員の画面へ。参加者が自分の結果を押して、締め切ればボーナスも順位も自動で反映。</p></div>
       </div>
-      <p class="mu" style="margin-top:22px;font-size:.9rem">当日の流れは、下の<a href="#host" style="color:var(--yl)">主催者ガイド</a>で実際の画面といっしょに紹介しています。</p>
+      <p class="mu" style="margin-top:22px;font-size:.9rem">くわしい手順は、<a href="guide.html" style="color:var(--yl)">使い方ガイド</a>で実際の画面といっしょに紹介しています。</p>
     </div>
   </section>
 
-  <!-- 主催者ガイド -->
+  <!-- 使い方ガイド -->
   <section id="host">
     <div class="wrap">
       <div class="rv">
-        <div class="eyebrow">FOR HOSTS</div>
-        <h2>主催者ガイド<br><span style="font-size:.7em">ボードクイズ企画の当日の流れ</span></h2>
-        <p class="lead">主催者はパソコン1台、参加者はそれぞれのスマホ。ここでは、ボードクイズを1回開くまでの流れを実際の画面で紹介します。画面はクリックすると大きく表示できます。</p>
+        <div class="eyebrow">GUIDE</div>
+        <h2>使い方は、画面つきのガイドで。</h2>
+        <p class="lead">参加する人・主催する人それぞれの手順を、実際の画面といっしょに紹介しています。</p>
       </div>
-
-      <div class="flow">
-        <div class="fl rv">
-          <div class="fx">
-            <div class="no">STEP 01 ・ 準備</div>
-            <h3>ルームを作って、問題を読み込む</h3>
-            <p>トップ画面の <span class="kbd">新しくルームを作成</span> から「ボードクイズ」を選び、企画名を入れて作成します。4桁のルーム番号が自動で決まります。</p>
-            <ul>
-              <li><b>パスワード</b>は任意。決めておくと、番号を知っているだけの人は入れません</li>
-              <li><b>問題はCSVで読み込み</b>。1行に「問題,正解,解説」。Excelで作ったCSVもそのまま使えます（999問まで）</li>
-              <li>読み込んだ問題リストは<b>主催者のパソコンの中だけ</b>に保存。参加者に届くのは表示した問題だけなので、先の問題が漏れません</li>
-            </ul>
-            <p class="tip">💡 問題はその場で「問題を編集」から直したり、「順番を編集」で並べ替えたりもできます。</p>
-          </div>
-          <div class="fv"><div class="ph"><img class="zoom" src="shots/create.jpg" alt="ルーム作成画面" loading="lazy"></div></div>
-        </div>
-
-        <div class="fl rv">
-          <div class="fx">
-            <div class="no">STEP 02 ・ 招待</div>
-            <h3>招待リンクを送るだけで、みんな集合</h3>
-            <p>主催者画面の右上 <span class="kbd">招待リンク</span> を押すとリンクがコピーされます。LINEやDiscordに貼り付けるだけ。口頭で伝えるならルーム番号でもOKです。</p>
-            <ul>
-              <li>参加者はリンクを開いてニックネームを入れるだけ。<b>インストールもアカウントも不要</b></li>
-              <li>入る前に企画名と人数を確認する画面が出るので、<b>番号違いの入室</b>を防げます</li>
-              <li>参加者の様子は、主催者画面の右側「参加者の状況」でひと目でわかります</li>
-            </ul>
-          </div>
-          <div class="fv"><div class="ph"><img class="zoom" src="shots/join.jpg" alt="参加者の入室確認画面" loading="lazy"></div></div>
-        </div>
-
-        <div class="fl rv">
-          <div class="fx">
-            <div class="no">STEP 03 ・ 出題</div>
-            <h3>ボタン1つで、全員のスマホに問題と正解</h3>
-            <p>問題を口頭やボードで出したら、<span class="kbd">1. この問題を表示</span>。参加者のスマホに問題と正解が出て、各自が自分の結果（早押し・起立・通常の正解／誤答）を押します。</p>
-            <ul>
-              <li><b>採点済 5/8人</b> のように、何人が押したかがリアルタイムでわかります</li>
-              <li>正解・誤答・未回答の人数と、一人ひとりの選択も一覧で確認できます</li>
-              <li>問題の差し替えや、不適切だった問題の <b>無効化</b> もワンクリック</li>
-            </ul>
-          </div>
-          <div class="fv mix"><div class="pc"><img class="zoom" src="shots/host.jpg" alt="主催者のパソコン画面：問題リスト、表示中の問題、参加者の状況" loading="lazy"></div></div>
-        </div>
-
-        <div class="fl rv">
-          <div class="fx">
-            <div class="no">STEP 04 ・ 締め切り</div>
-            <h3>締め切ると、ボーナスも順位も自動で反映</h3>
-            <p>全員の採点がそろったら <span class="kbd r">2. 締め切って次へ</span>。正解者が少なければ<b style="color:var(--yl)">少数正解・単独正解ボーナス</b>を自動で計算して、全員の画面に発表します。</p>
-            <ul>
-              <li>ランキングは参加者のスマホにもリアルタイムで表示。同点は同順位（T4など）</li>
-              <li>締め切ると次の問題が自動でセットされるので、テンポよく進められます</li>
-              <li>参加者は締め切るまで何度でも押し直せるので、押し間違えても安心です</li>
-            </ul>
-          </div>
-          <div class="fv"><div class="ph"><img class="zoom" src="shots/player.jpg" alt="参加者のスマホ：結果ボタン" loading="lazy"></div><div class="ph"><img class="zoom" src="shots/rank.jpg" alt="参加者のスマホ：ランキング" loading="lazy"></div></div>
-        </div>
-
-        <div class="fl rv">
-          <div class="fx">
-            <div class="no">SETTINGS ・ ルール</div>
-            <h3>企画のルールに合わせて調整</h3>
-            <p>右上の <span class="kbd">設定</span> から、得点のルールを企画に合わせて変えられます。変更はすぐに参加者のボタンに反映されます（すでに押された採点はそのままです）。</p>
-            <ul>
-              <li>正解は0〜10点、誤答は−10〜0点で自由に設定</li>
-              <li>早押し・起立を使わないなら、<b>ボタンごと非表示</b>にしてシンプルに</li>
-              <li>少数正解・単独正解ボーナスの点数と「何人以下で少数」かも設定できます</li>
-              <li><b>観戦モード</b>をオンにすると、ランキングに入らず問題と順位だけを見る参加も選べます</li>
-            </ul>
-          </div>
-          <div class="fv mix"><div class="pc"><img class="zoom" src="shots/hostset.jpg" alt="主催者の設定画面" loading="lazy"></div></div>
-        </div>
-
-        <div class="fl rv">
-          <div class="fx">
-            <div class="no">FINISH ・ 後片付け</div>
-            <h3>終わったら、ルームを削除して完了</h3>
-            <p><span class="kbd">設定</span> →「企画・リセット」の <span class="kbd">このルームを削除する</span> で、参加者の名前・得点・表示した問題をすぐに消せます。パソコンに残った問題リストも一緒に消えます。</p>
-            <ul>
-              <li>削除し忘れても、作成から24時間（誰もいなければ3時間）で自動で消えます</li>
-              <li>共用のパソコンを使ったときは、忘れずに削除しておくと安心です</li>
-            </ul>
-          </div>
-          <div class="fv mix"><div class="pc"><img class="zoom" src="shots/hostreset.jpg" alt="設定の企画・リセット画面：ルームの削除" loading="lazy"></div></div>
-        </div>
-      </div>
-
-      <!-- 持ち寄り -->
-      <div class="pn rv" style="margin-top:46px">
-        <span class="mode"><span class="tag" style="color:var(--mg);border-color:#ff5f4d88">持ち寄りボードのGM向け</span></span>
-        <h3 style="font-size:1.3rem;margin:10px 0 6px">みんなが出題者になる企画も、GMは進行に集中</h3>
-        <p class="mu" style="font-size:.93rem">ルーム作成で「持ち寄りボード」を選び、人数（＝セット数）を入れるだけ。参加者は入室時に自分の出題順の番号を選びます。GMは <span class="kbd">第1セット開始</span> → <span class="kbd r">出題終了（点数確認）</span> → <span class="kbd">確定→次へ</span> を繰り返すだけ。セットごとの得点表と累計ランキングは自動で作られます。</p>
-        <div class="fv mix" style="margin-top:20px;flex-wrap:wrap">
-          <div class="pc" style="flex:1 1 380px"><img class="zoom" src="shots/mochigm.jpg" alt="持ち寄りボードのGM画面" loading="lazy"><div class="cap">GMの画面：今セットの順位と累計ランキング</div></div>
-          <div class="ph" style="width:170px"><img class="zoom" src="shots/mochip.jpg" alt="持ち寄りボードの参加者画面" loading="lazy"><div class="cap">参加者：正解・誤答のたびに押す</div></div>
-          <div class="pc" style="flex:1 1 380px"><img class="zoom" style="aspect-ratio:16/7" src="shots/mochiscore.jpg" alt="持ち寄りボードの得点表" loading="lazy"><div class="cap">得点表：マスを押して後から修正も</div></div>
-        </div>
-        <ul class="mu" style="margin-top:16px;padding-left:1.1em;font-size:.9rem">
-          <li>GM自身も「＋ 自分も出題者として参加」で、1台で進行と得点入力ができます</li>
-          <li>参加者がスマホを替えたときは、［設定］から「入室中の端末」を解除するだけ</li>
-          <li>得点表はCSVで保存できるので、企画後の集計や記録にも使えます</li>
-        </ul>
-      </div>
-
-      <!-- チェックリスト -->
-      <div class="rv" style="margin-top:46px">
-        <h3 style="font-size:1.25rem">当日までのチェックリスト</h3>
-        <div class="chk">
-          <div><span><b>主催者はパソコンで</b>：問題リストと参加者の状況を1画面で見られます</span></div>
-          <div><span><b>問題はCSVで用意</b>：「問題,正解,解説」の3列。解説は空でもOK</span></div>
-          <div><span><b>ルールを決めておく</b>：早押し・起立を使うか、ボーナスの有無と点数</span></div>
-          <div><span><b>招待リンクは事前に</b>：開始前に送っておくと、当日すぐに始められます</span></div>
-          <div><span><b>Botで予行演習</b>：［設定］の「テスト用Bot」でダミー参加者を入れて、本番前に流れを確認できます</span></div>：通信が切れると画面に赤い表示が出て、つながると自動で反映</span></div>
-          <div><span><b>終わったら削除</b>：共用のパソコンなら特に。問題リストも一緒に消えます</span></div>
-        </div>
+      <div class="modes">
+        <a class="pn mode rv gcard" href="guide.html#player">
+          <span class="tag" style="color:#fff;border-color:#ffffff66">スマホ1台で</span><h3>参加者ガイド</h3>
+          <p class="mu">ルームへの入り方、結果の押し方、ボーナスと順位の見方、観戦モード、持ち寄りボードへの参加まで。</p>
+          <div class="fv" style="margin-top:16px"><div class="ph" style="width:150px"><img src="shots/join.jpg" alt="入室の確認画面" loading="lazy"></div><div class="ph" style="width:150px"><img src="shots/bonus.jpg" alt="ボーナスの発表" loading="lazy"></div></div>
+          <span class="go">参加者ガイドを見る →</span>
+        </a>
+        <a class="pn mode rv gcard" href="guide.html#host">
+          <span class="tag" style="color:var(--mg);border-color:#ff5f4d88">主催者はパソコンで</span><h3>主催者ガイド</h3>
+          <p class="mu">ルーム作成と問題の読み込みから、出題・締め切り・ルール設定・後片付け、持ち寄りボードの進行、当日までのチェックリストまで。</p>
+          <div class="fv mix" style="margin-top:16px"><div class="pc"><img src="shots/host.jpg" alt="主催者の画面" loading="lazy"></div></div>
+          <span class="go">主催者ガイドを見る →</span>
+        </a>
       </div>
     </div>
   </section>
@@ -523,7 +421,7 @@ footer .cr b{color:var(--mg)}
 </main>
 
 <footer>
-  <div class="links"><a href="./">Board Quiz Live を開く</a><a href="./#howto">使い方</a><a href="./#terms">利用規約</a><a href="https://forms.gle/XBi8YHeB9HMFTksG7" target="_blank" rel="noopener">お問い合わせ</a></div>
+  <div class="links"><a href="./">Board Quiz Live を開く</a><a href="guide.html">使い方ガイド</a><a href="./#terms">利用規約</a><a href="https://forms.gle/XBi8YHeB9HMFTksG7" target="_blank" rel="noopener">お問い合わせ</a></div>
   <p class="cr">produced by <b>yamaneko</b></p>
 </footer>
 

@@ -395,12 +395,11 @@ const SHORT={fast_win:'早押〇',stand_win:'起立〇',norm_win:'通常〇',fas
 let curAuth='authMenu';W.termsBack='authMenu';
 W.authScreen=s=>{
   if(s==='authTerms'&&curAuth!=='authTerms')W.termsBack=curAuth;curAuth=s;
-  ['authMenu','authJoin','authCreate','authHowto','authTerms'].forEach(id=>$(id).classList.toggle('hidden',id!==s));
-  /* 作成画面・使い方・規約は縦に長いので、ロゴとタイトルを出さない */
+  ['authMenu','authJoin','authCreate','authTerms'].forEach(id=>$(id).classList.toggle('hidden',id!==s));
+  /* 作成画面・規約は縦に長いので、ロゴとタイトルを出さない */
   $('authLogo').classList.toggle('hidden',s==='authCreate'||s==='authHowto'||s==='authTerms');scrollTo(0,0);
   if(s==='authCreate')setTimeout(()=>$('createEventTitle').focus(),50);
 };
-W.howTab=t=>{$('howP').classList.toggle('hidden',t!=='p');$('howH').classList.toggle('hidden',t!=='h');$('hw-p').classList.toggle('on',t==='p');$('hw-h').classList.toggle('on',t==='h')};
 
 /* ---------- 運営からのお知らせ ----------
    index.html と同じ場所の notice.json を読む。ファイルがない・text が空なら何も出さない。
@@ -443,7 +442,7 @@ W.addEventListener('DOMContentLoaded',async()=>{
   if(!u&&pre){try{const m=(await roomMeta(`rooms/${pre}`))||(await roomMeta(`motiyori_rooms/${pre}`));if(!m||expired(m)){LS.removeItem('quiz_last_room');pre=''}}catch(e){}}
   if(pre){$('joinRoomId').value=pre;W.previewRoom()}
   /* 紹介ページなどから #howto / #terms で来たら、その画面を開く */
-  const hs={'#howto':'authHowto','#terms':'authTerms'}[location.hash];if(hs)W.authScreen(hs);
+  if(location.hash==='#howto')return location.replace('guide.html');if(location.hash==='#terms')W.authScreen('authTerms');
   setTimeout(()=>{if(!$('authMenu').classList.contains('hidden'))($('menuName').value?(pre?$('btnQuick'):$('joinRoomId')):$('menuName')).focus()},80);
 });
 
@@ -472,7 +471,7 @@ const beat=async()=>{if(!roomId)return;try{if((await get(ref(db,R()+'/createdAt'
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('mainAppView').classList.contains('hidden'))beat()});
 /* ---------- ローディング画面 ----------
    入室・作成・開き直しのたびに少し待ってもらう（気軽な出入りを減らす）。2〜5秒のランダム。通信がそれより長くかかれば、終わるまで出したまま */
-const TIPS=['ルームは作成から24時間、または誰もいない状態が3時間続くと自動で消えます','画面を閉じても、同じ端末で開き直せばルームに戻れます','ニックネームは全角12文字（半角24文字）までです','ルームを出入りすると、ほかの参加者の画面にも影響します。退出は必要なときだけに','困ったときはトップ画面の「使い方」をご覧ください'];
+const TIPS=['ルームは作成から24時間、または誰もいない状態が3時間続くと自動で消えます','画面を閉じても、同じ端末で開き直せばルームに戻れます','ニックネームは全角12文字（半角24文字）までです','ルームを出入りすると、ほかの参加者の画面にも影響します。退出は必要なときだけに','困ったときはトップ画面の「使い方ガイド」をご覧ください'];
 let ldT0=0,ldMin=0;
 const ldOn=(msg,min=2000+Math.random()*3000)=>{ldT0=Date.now();ldMin=min;$('ldMsg').textContent=msg;$('ldTip').textContent='TIPS：'+TIPS[Math.floor(Math.random()*TIPS.length)];const l=$('loader');l.classList.remove('hidden','out')};
 const ldWait=()=>new Promise(r=>setTimeout(r,Math.max(0,ldMin-(Date.now()-ldT0))));
@@ -1379,130 +1378,7 @@ W.exportMatrixCSV=()=>{
       <span>新しくルームを作成</span>
       <span class="text-xs font-normal opacity-80">出題者・GMとして企画を始める</span>
     </button>
-    <button onclick="authScreen('authHowto')" class="btn ghost w-full py-3.5 text-sm" style="color:var(--yl);border-color:#ffd84d66">はじめての方へ（使い方） →</button>
-  </div>
-
-  <!-- 使い方（参加する人／主催する人で切り替え） -->
-  <div id="authHowto" class="hidden pn space-y-4 text-sm">
-    <div class="flex justify-between items-center border-b border-[#1e3066] pb-2.5">
-      <b class="text-lg" style="color:var(--yl)">使い方</b>
-      <button onclick="authScreen('authMenu')" class="text-sm mu px-2 py-1">← 戻る</button>
-    </div>
-    <p class="mu leading-relaxed">ボードクイズの得点を、参加者が自分のスマホで記録・集計するアプリです。アプリのインストールやアカウント登録はいりません。</p>
-    <div class="tabs flex">
-      <button id="hw-p" onclick="howTab('p')" class="tab on flex-1">参加する人</button>
-      <button id="hw-h" onclick="howTab('h')" class="tab flex-1">主催する人</button>
-    </div>
-
-    <!-- 参加する人 -->
-    <div id="howP" class="space-y-5 leading-relaxed">
-      <div class="hw"><b class="hwt" style="color:var(--cy)">■ 参加のしかた</b>
-        <ol class="howto mu">
-          <li>トップ画面でニックネームと、主催者から聞いた4桁のルーム番号を入れます（招待リンクから開いた場合は番号が入っています）</li>
-          <li>「ルームに参加」を押すと確認画面が出ます。企画名を確かめて「入る」を押します（パスワードがあるルームではここで入力）</li>
-          <li>持ち寄りボードでは、確認画面で自分が何番目に出題するかを選びます</li>
-        </ol>
-      </div>
-      <div class="hw"><b class="hwt" style="color:var(--cy)">■ ボードクイズ</b>
-        <ol class="howto mu">
-          <li>主催者が問題を表示すると、画面に問題と正解が出ます</li>
-          <li>自分の結果（早押し・起立・通常の正解／誤答）のボタンを1つ押します。締め切りまでは押し直せます</li>
-          <li>「順位」タブで全体のランキングと自分の順位が見られます</li>
-        </ol>
-      </div>
-      <div class="hw"><b class="hwt" style="color:var(--mg)">■ 持ち寄りボード</b>
-        <ol class="howto mu">
-          <li>出題中は、正解・誤答のたびにボタンを押します（RULE欄の点数の分だけ押します）。間違えたら「1つ元に戻す」</li>
-          <li>自分が出題する番は「あなたが出題者です」と出て、得点の記録はお休みです</li>
-          <li>「累計」タブで全体のランキングと得点表が見られます</li>
-        </ol>
-      </div>
-      <div class="hw"><b class="hwt" style="color:var(--yl)">■ よくある質問</b>
-        <dl class="hwq">
-          <dt>画面を閉じてしまった</dt><dd>同じ端末・同じブラウザで開き直すと、そのままルームに戻れます。得点も残っています。</dd>
-          <dt>間違えて退出した</dt><dd>トップ画面のルーム番号に前回のルームが入っているので、そのまま「ルームに参加」で戻れます。</dd>
-          <dt>LINEで開くと前の画面が出る</dt><dd>招待リンクから開けば、その招待先のルームが優先されます。</dd>
-          <dt>名前を変えたい</dt><dd>いったん退出して、新しい名前で同じルームに入り直してください（得点は残ります）。ニックネームは全角12文字（半角24文字）までです。</dd>
-          <dt>持ち寄りでスマホを替えたい</dt><dd>主催者（GM）に「入室中の端末」の解除をお願いして、新しいスマホで同じ番号を選んでください。</dd>
-          <dt>見るだけで参加したい（ボードクイズ）</dt><dd>主催者が観戦モードを使う設定にしていれば、入るときに「観戦として入る」を選ぶか、得点の右の「観戦する」で切り替えられます。ランキングには入りません。</dd>
-          <dt>電波が悪い</dt><dd>通信が切れると画面上に赤い表示が出ます。つながると自動で反映されます。</dd>
-        </dl>
-      </div>
-    </div>
-
-    <!-- 主催する人 -->
-    <div id="howH" class="hidden space-y-5 leading-relaxed">
-      <div class="hw"><b class="hwt" style="color:var(--cy)">■ ボードクイズ</b>
-        <p class="text-xs mu">出題者が1人。全員が同じ問題に答えて、自分で採点します</p>
-        <ol class="howto mu">
-          <li>「新しくルームを作成」→「ボードクイズ」を選んで作成します。主催者はパソコンがおすすめです</li>
-          <li>右上の「招待リンク」を押すとリンクがコピーされるので、LINEなどに貼って送ります。口頭なら4桁のルーム番号を伝えます</li>
-          <li>問題はCSVで読み込むか、「問題を編集」で入力します。問題リストの「順番を編集」で並べ替えもできます（出題済みの問題は動かせません）</li>
-          <li>問題を出したら「1. この問題を表示」。参加者の画面に問題と正解が出て、各自が自分の結果を押します</li>
-          <li>右側の「参加者の状況」で、何人が採点したか（採点済 5/8人など）と一人ひとりの選択が見られます</li>
-          <li>全員の採点がそろったら「2. 締め切って次へ」。ボーナスが自動で計算され、次の問題がセットされます</li>
-          <li>問題に不備があったときは「Q○ を無効化」で、その問題の得点を全員0にできます</li>
-        </ol>
-        <img class="hwimg" src="shots/host.jpg" alt="主催者の画面" loading="lazy">
-        <p class="text-[11px] mu text-center -mt-1">主催者の画面：左が問題リスト、中央が表示中の問題、右が参加者の状況</p>
-        <div class="hws">得点（初期設定・［設定］で変更可）</div>
-        <div class="grid grid-cols-3 gap-1 text-xs text-center">
-          <span class="hwc">早押し<br><b>+3 / −3</b></span><span class="hwc">起立<br><b>+2 / −2</b></span><span class="hwc">通常<br><b>+1 / ±0</b></span>
-        </div>
-        <p class="text-xs mu mt-1.5">正解者が1人なら単独ボーナス +2、3人以下なら少数ボーナス +1。早押し・起立を使わないルールなら、［設定］でそのボタンを非表示にできます。［設定］で「観戦モード」をオンにすると、ランキングに入らず問題と順位だけを見る参加のしかたも選べます。</p>
-      </div>
-      <div class="hw"><b class="hwt" style="color:var(--mg)">■ 持ち寄りボード</b>
-        <p class="text-xs mu">参加者が順番に出題。出題者以外が、自分の正解・誤答の数を記録します</p>
-        <ol class="howto mu">
-          <li>「持ち寄りボード」を選び、参加人数（＝セット数）を入れて作成します</li>
-          <li>「第1セット開始」→ 出題が終わったら「出題終了」→ 数字を確認して「確定→次へ」</li>
-          <li>確定後の修正は「累計」の「得点表を見る」から、マスを押して直せます</li>
-          <li>点数・ボーナスのルール表示は［設定］→ ルール・参加者 で変更・非表示にできます</li>
-          <li>GMも出題者として参加するなら「＋ 自分も出題者として参加」。1台で進行と得点入力ができます（端末を分けるのがおすすめ）</li>
-        </ol>
-        <img class="hwimg" src="shots/mochigm.jpg" alt="持ち寄りボードのGMの画面" loading="lazy">
-        <p class="text-[11px] mu text-center -mt-1">GMの画面：今セットの順位と累計ランキング</p>
-      </div>
-      <div class="hw"><b class="hwt" style="color:var(--yl)">■ 当日までのチェック</b>
-        <ul class="hwl mu">
-          <li>問題はCSV（1行に「問題,正解,解説」）で用意しておくと当日がラクです</li>
-          <li>早押し・起立を使うか、ボーナスの有無と点数を決めて［設定］で合わせておきます</li>
-          <li>招待リンクは開始前に送っておくと、すぐに始められます</li>
-          <li>［設定］→ 企画・リセット の「テスト用Bot」で、ダミー参加者を入れて本番前に流れを試せます（本番前に削除）</li>
-          <li>共用のパソコンを使うときは、終わったらルームを削除します</li>
-        </ul>
-        <a href="about.html#host" target="_blank" rel="noopener" class="btn sm w-full mt-2.5 py-2 text-xs">実際の画面つきの主催者ガイドを見る ↗</a>
-      </div>      <div class="hw"><b class="hwt" style="color:#4ee59a">■ 決まりごと</b>
-        <dl class="hwk">
-          <dt>企画名・ニックネーム</dt><dd>全角12文字（半角24文字）まで</dd>
-          <dt>ルーム番号</dt><dd>4桁の数字（作成時に自動で決まります）。パスワードは任意</dd>
-          <dt>問題数</dt><dd>ボードクイズは999問まで</dd>
-          <dt>CSV</dt><dd>1行に「問題,正解,解説」（解説は省略可）。先頭に番号の列や見出し行があっても読み込めます。Excelで保存したCSVもOK</dd>
-          <dt>点数</dt><dd>正解・ボーナスは0〜10、誤答は−10〜0</dd>
-          <dt>持ち寄りの人数</dt><dd>2〜99人（人数＝セット数）。1つの番号には1台の端末だけ入れます</dd>
-          <dt>おすすめ環境</dt><dd>主催者はパソコン、参加者はスマホ（ChromeやSafariなど最新のブラウザ）</dd>
-        </dl>
-      </div>
-      <div class="hw"><b class="hwt" style="color:var(--cy)">■ データの扱い</b>
-        <ul class="hwl mu">
-          <li>ルームに保存されるのは、企画名・ニックネーム・得点・表示した問題だけです。メールアドレスなどの登録はありません</li>
-          <li>読み込んだ問題リストは主催者の端末の中だけに保存され、参加者には「表示した問題」だけが届きます</li>
-          <li>ルームは作成から24時間、または誰もいない状態が3時間続くと自動で削除されます</li>
-          <li>終わったら［設定］の「このルームを削除する」で、すぐに削除できます（この端末の問題リストも消えます）</li>
-        </ul>
-      </div>
-      <div class="hw"><b class="hwt" style="color:var(--yl)">■ よくある質問</b>
-        <dl class="hwq">
-          <dt>主催者の画面に戻りたい</dt><dd>トップ画面のルーム番号に自分のルームの番号を入れると「主催者として戻ります」と出て、そのまま戻れます（作成した端末・ブラウザのみ）。</dd>
-          <dt>参加者がスマホを替えた（持ち寄り）</dt><dd>［設定］→ ルール・参加者 の「入室中の端末」から解除すると、新しいスマホで同じ番号を選べます。</dd>
-          <dt>参加者の名前を直したい（持ち寄り）</dt><dd>［設定］→ ルール・参加者 の「名前・人数の編集」から直せます。</dd>
-          <dt>共用のパソコンで使った</dt><dd>終わったらルームを削除してください。問題リストも端末から消えます。</dd>
-        </dl>
-      </div>
-    </div>
-
-    <button onclick="authScreen('authMenu')" class="btn sel w-full py-3">はじめる</button>
-    <button onclick="authScreen('authTerms')" class="text-xs mu underline w-full">利用規約</button>
+    <a href="guide.html" class="btn ghost w-full py-3.5 text-sm" style="color:var(--yl);border-color:#ffd84d66">はじめての方へ（使い方ガイド） →</a>
   </div>
 
   <!-- 利用規約 -->

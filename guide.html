@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>使い方ガイド｜Board Quiz Live</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3CclipPath id='c'%3E%3Crect width='64' height='64' rx='14'/%3E%3C/clipPath%3E%3Crect width='64' height='64' rx='14' fill='%23001e62'/%3E%3Cpath d='M0 50 L64 22 V64 H0Z' fill='%23c63527' opacity='.22' clip-path='url(%23c)'/%3E%3Ccircle cx='29' cy='29' r='15' fill='none' stroke='%23fff' stroke-width='7.5'/%3E%3Cpath d='M36 36 L50 50' stroke='%23c63527' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#001e62">
+<meta name="description" content="Board Quiz Live の使い方。参加する人・主催する人それぞれの手順を、実際の画面つきで紹介します。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Board Quiz Live">
+<meta property="og:title" content="使い方ガイド｜Board Quiz Live">
+<meta property="og:description" content="Board Quiz Live の使い方。参加する人・主催する人それぞれの手順を、実際の画面つきで紹介します。">
+<meta property="og:url" content="https://yamanekoquiz.github.io/Board-Quiz-Live/guide.html">
+<meta property="og:image" content="https://yamanekoquiz.github.io/Board-Quiz-Live/icon.png">
+<meta name="twitter:card" content="summary">
+<link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#00113d;--nv:#001e62;--rd:#c63527;--mg:#ff5f4d;--yl:#ffd84d;--tx:#f3f6ff;--mu:#a9b8e3;--cr:#f3e3c8;--tw:#d29a5c}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Chakra Petch','Noto Sans JP',system-ui,sans-serif;color:var(--tx);line-height:1.75;font-size:16px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Ccircle cx='88' cy='88' r='60' fill='none' stroke='%23fff' stroke-opacity='.06' stroke-width='26'/%3E%3Cpath d='M118 118 L168 168' stroke='%23c63527' stroke-opacity='.3' stroke-width='30' stroke-linecap='round'/%3E%3C/svg%3E") right -200px top 60px/640px no-repeat,
+    linear-gradient(-23deg,#c6352724 0 22%,transparent 22.2%),
+    radial-gradient(900px 600px at 20% -10%,#0a2c8a,transparent 70%),var(--bg);background-attachment:fixed}
+a{color:inherit}
+.hd,.num{font-family:'Orbitron',sans-serif;letter-spacing:.05em}
+.hd{color:#fff;text-shadow:2px 2px 0 var(--rd)}
+.mu{color:var(--mu)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+section{padding:72px 0}
+.eyebrow{font-family:'Orbitron',sans-serif;font-size:.78rem;letter-spacing:.25em;color:var(--yl);font-weight:700}
+h2{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.4;margin:6px 0 14px}
+.lead{color:var(--mu);max-width:640px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:15px 26px;border-radius:14px;font-weight:700;text-decoration:none;border:1.5px solid #fff;transition:.15s;font-size:1.05rem}
+.btn.pri{background:#fff;color:var(--nv)}
+.btn.pri:hover{transform:translateY(-2px);box-shadow:0 10px 28px #0007}
+.btn.sec{background:transparent;color:#fff;border-color:#ffffff55}
+.btn.sec:hover{border-color:#fff}
+.pn{background:linear-gradient(155deg,#0a2a80f2 0%,#001e62f2 55%,#2a1b55f2 100%);border:1px solid #ffffff1c;border-radius:18px;padding:22px;box-shadow:0 10px 30px #0006}
+
+/* ヘッダー */
+header{position:sticky;top:0;z-index:10;backdrop-filter:blur(10px);background:#00113dcc;border-bottom:1px solid #ffffff14}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:900}
+.brand svg{width:30px;height:30px}
+.brand span{font-family:'Orbitron',sans-serif;font-size:.95rem;letter-spacing:.06em}
+header .btn{padding:8px 16px;font-size:.88rem;border-radius:10px}
+
+/* ヒーロー */
+.hero{padding:56px 0 40px}
+.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:28px;align-items:center}
+.hero h1{font-size:clamp(2.3rem,7vw,4rem);line-height:1.08;font-weight:900}
+.hero .catch{font-size:clamp(1.25rem,3.6vw,1.7rem);font-weight:700;margin:18px 0 10px}
+.hero .catch b{color:var(--yl)}
+.hero p.sub{color:var(--mu);max-width:520px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.badges span{font-size:.78rem;padding:4px 11px;border-radius:99px;border:1px solid #ffffff33;color:var(--mu)}
+.mascot{position:relative;display:flex;justify-content:center}
+.mascot svg{width:min(86%,330px);overflow:visible;filter:drop-shadow(0 18px 30px #0008)}
+
+/* 猫（ローディング画面と同じ） */
+.ld-board{animation:ldBob 1.6s ease-in-out infinite}
+.ld-cat{animation:ldBob 1.6s ease-in-out infinite;animation-delay:-.12s}
+.ld-tail{animation:ldTail 1.2s ease-in-out infinite alternate;transform-origin:148px 150px}
+.ld-ear-l{animation:ldEar 3s infinite;transform-origin:80px 46px}
+.ld-ear-r{animation:ldEar 3s infinite 1.4s;transform-origin:120px 46px}
+.ld-eyes{animation:ldBlink 3.6s infinite;transform-origin:100px 60px}
+.ld-g{font:900 62px 'Orbitron',sans-serif;opacity:0;animation:ldGlyph 2.4s infinite}
+.ld-g.g1{fill:#ff5f4d}.ld-g.g2{fill:#001e62;animation-delay:.8s}.ld-g.g3{fill:#f5a700;animation-delay:1.6s}
+@keyframes ldBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes ldTail{from{transform:rotate(-10deg)}to{transform:rotate(14deg)}}
+@keyframes ldEar{0%,88%,100%{transform:rotate(0)}92%{transform:rotate(-14deg)}96%{transform:rotate(6deg)}}
+@keyframes ldBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes ldGlyph{0%{opacity:0;transform:translateY(8px)}8%,30%{opacity:1;transform:translateY(0)}38%,100%{opacity:0;transform:translateY(-6px)}}
+
+/* こんなとき */
+.pains{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px}
+.pain{background:#ffffff0b;border:1px dashed #ffffff33;border-radius:16px;padding:18px}
+.pain .q{font-size:1.6rem}
+.pain b{display:block;margin:4px 0 4px}
+.pain p{font-size:.88rem;color:var(--mu)}
+.arrow{text-align:center;margin:30px 0 0;font-weight:700;font-size:1.15rem}
+.arrow b{color:var(--yl)}
+
+/* 特長 */
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px}
+.feat .ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#ffffff14;margin-bottom:12px}
+.feat .ic svg{width:26px;height:26px}
+.feat h3{font-size:1.08rem;margin-bottom:6px}
+.feat p{font-size:.9rem;color:var(--mu)}
+
+/* 画面イメージ */
+.show .wrap{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.phones{display:flex;gap:16px;justify-content:center}
+.phone{width:200px;border-radius:30px;padding:10px;background:#0a0f22;border:2px solid #ffffff2e;box-shadow:0 20px 40px #0009}
+.phone:nth-child(2){transform:translateY(34px)}
+.scr{border-radius:22px;overflow:hidden;background:linear-gradient(170deg,#0a2c8a,#00113d 70%);padding:12px 10px;height:380px;font-size:11px}
+.scr .tt{font-weight:700;font-size:12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:6px;white-space:nowrap}.scr .tt span{overflow:hidden;text-overflow:ellipsis}
+.scr .tt i{font-style:normal;font-family:'Orbitron';font-size:9px;color:var(--mu);border:1px solid #ffffff33;border-radius:6px;padding:1px 5px}
+.rk{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;background:#ffffff0d;margin-bottom:5px}
+.rk .r{font-family:'Orbitron';font-weight:900;width:16px;text-align:center}
+.rk .n{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk .s{font-family:'Orbitron';font-weight:900;font-size:14px}
+.rk.me{outline:1.5px solid #fff;background:#ffffff1f}
+.qbox{background:#00000033;border:1px solid #ffffff24;border-radius:11px;padding:10px;margin-bottom:8px}
+.qbox .qn{font-family:'Orbitron';font-weight:900;font-size:16px}
+.qbox .qt{font-weight:700;font-size:12px;margin:4px 0}
+.qbox .an{color:var(--yl);font-weight:700}
+.bt{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.bt span{border:1.3px solid #ffffffbb;border-radius:8px;padding:7px 6px;font-weight:700;display:flex;justify-content:space-between}
+.bt span.l{border-color:var(--mg);color:var(--mg)}
+.bt span.on{background:#fff;color:var(--nv)}
+.bonus{margin-top:8px;text-align:center;background:linear-gradient(120deg,var(--rd),#8a2140 55%,var(--nv));border:1.5px solid #fff;border-radius:10px;padding:7px;font-weight:900}
+.pts li{list-style:none;padding-left:26px;position:relative;margin-top:12px}
+.pts li::before{content:'';position:absolute;left:4px;top:.55em;width:11px;height:11px;border-radius:3px;background:var(--mg);transform:rotate(45deg)}
+.pts b{display:block}
+.pts span{color:var(--mu);font-size:.92rem}
+
+/* 2つのモード */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+.mode h3{font-size:1.25rem;margin:6px 0 8px}
+.mode .tag{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 10px;border-radius:99px;border:1px solid}
+.mode ul{margin-top:10px;padding-left:1.1em;color:var(--mu);font-size:.92rem}
+.mode li{margin-top:4px}
+
+/* 3ステップ */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px;counter-reset:s}
+.step{position:relative;padding-top:30px}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:-16px;left:22px;font-family:'Orbitron';font-weight:900;font-size:1.3rem;width:42px;height:42px;border-radius:12px;background:#fff;color:var(--nv);display:flex;align-items:center;justify-content:center;box-shadow:3px 3px 0 var(--rd)}
+.step h3{font-size:1.05rem;margin-bottom:4px}
+.step p{font-size:.9rem;color:var(--mu)}
+
+/* FAQ */
+.faq{margin-top:24px;display:grid;gap:10px}
+.faq details{background:#ffffff0b;border:1px solid #ffffff1f;border-radius:14px;padding:14px 18px}
+.faq summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq summary::after{content:'+';font-family:'Orbitron';color:var(--yl)}
+.faq details[open] summary::after{content:'−'}
+.faq p{margin-top:8px;color:var(--mu);font-size:.92rem}
+
+/* 最後のCTA */
+.last{text-align:center}
+.last .pn{padding:40px 22px}
+.last svg{width:150px;margin:0 auto 6px;display:block;overflow:visible}
+
+footer{padding:34px 0 46px;text-align:center;font-size:.82rem;color:var(--mu)}
+footer .links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+footer .cr{letter-spacing:.2em;font-size:.72rem}
+footer .cr b{color:var(--mg)}
+
+/* 実際の画面 */
+.ph{width:210px;flex:none;border-radius:30px;padding:8px;background:#0a0f22;border:2px solid #ffffff2e;box-shadow:0 20px 40px #0009}
+.ph img{display:block;width:100%;border-radius:22px;aspect-ratio:390/844;object-fit:cover;object-position:top}
+.phones .ph:nth-child(2){transform:translateY(34px)}
+.pc{border-radius:12px;padding:6px 6px 8px;background:#0a0f22;border:2px solid #ffffff2e;box-shadow:0 20px 40px #0009}
+.pc::before{content:'';display:block;height:10px;margin:0 2px 6px;background:radial-gradient(circle at 5px 5px,#ff5f57 3.5px,transparent 4px),radial-gradient(circle at 17px 5px,#febc2e 3.5px,transparent 4px),radial-gradient(circle at 29px 5px,#28c840 3.5px,transparent 4px);background-repeat:no-repeat}
+.pc img{display:block;width:100%;border-radius:6px;aspect-ratio:16/10;object-fit:cover;object-position:top}
+.zoom{cursor:zoom-in}
+/* 主催者ガイド */
+.flow{margin-top:34px;display:grid;gap:22px}
+.fl{display:grid;grid-template-columns:1fr 1.15fr;gap:30px;align-items:center}
+.fl:nth-child(even) .fx{order:2}
+.fl .no{font-family:'Orbitron';font-weight:900;font-size:.8rem;letter-spacing:.2em;color:var(--yl)}
+.fl h3{font-size:1.3rem;line-height:1.45;margin:4px 0 8px}
+.fl p{color:var(--mu);font-size:.93rem}
+.fl ul{margin-top:10px;padding-left:1.1em;color:var(--mu);font-size:.9rem}.fl li{margin-top:5px}
+.fl li b{color:var(--tx)}
+.fv{display:flex;gap:14px;justify-content:center;align-items:flex-end}
+.fv .ph{width:190px}
+.fv .pc{flex:1;min-width:0}
+.cap{font-size:.75rem;color:var(--mu);text-align:center;margin-top:6px}
+.kbd{display:inline-block;font-size:.82em;font-weight:700;padding:0 7px;border-radius:6px;border:1px solid #ffffff55;color:#fff;white-space:nowrap}
+.kbd.r{background:var(--rd);border-color:var(--rd)}
+.tip{margin-top:12px;font-size:.85rem;background:#ffd84d14;border:1px solid #ffd84d44;border-radius:10px;padding:9px 12px;color:#ffe9a0}
+.chk{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 26px;margin-top:22px}
+.chk div{display:flex;gap:10px;font-size:.92rem;color:var(--mu)}
+.chk div::before{content:'✓';flex:none;width:22px;height:22px;border-radius:6px;background:#4ee59a22;color:#4ee59a;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:.8rem;margin-top:2px}
+.chk b{color:var(--tx)}
+#lb{position:fixed;inset:0;z-index:50;background:#000d;display:none;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
+#lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px #000}
+
+/* ふわっと表示 */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:820px){
+  section{padding:56px 0}
+  .hero .wrap,.show .wrap{grid-template-columns:1fr}
+  .mascot{order:-1}.mascot svg{width:min(62%,240px)}
+  .hero{padding-top:30px;text-align:center}.hero p.sub{margin:0 auto}.cta,.badges{justify-content:center}
+  .pains,.feats,.steps,.modes{grid-template-columns:1fr}
+  .phones{gap:10px}.phone{width:46%;max-width:180px;padding:7px;border-radius:24px}.scr{height:330px;padding:10px 8px;border-radius:18px}.bt span{padding:6px 5px}
+  .phones .ph{width:46%;max-width:190px;padding:6px;border-radius:24px}.phones .ph img{border-radius:18px}
+  .fl{grid-template-columns:1fr;gap:18px}.fl:nth-child(even) .fx{order:0}
+  .fv .ph{width:42%;max-width:170px;padding:6px;border-radius:22px}.fv .ph img{border-radius:16px}
+  .fv.mix{flex-direction:column;align-items:center}.fv.mix .pc{width:100%}
+  .chk{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}.ld-g.g1{opacity:1}}
+/* ガイドページ */
+.gh{padding:40px 0 10px}
+.gh h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.2;font-weight:900}
+.gtabs{position:sticky;top:60px;z-index:9;background:#00113dee;backdrop-filter:blur(10px);border-bottom:1px solid #ffffff14}
+.gtabs .wrap{display:flex;gap:8px;padding-top:10px;padding-bottom:10px}
+.gtabs a{flex:1;max-width:260px;text-align:center;padding:11px 10px;border-radius:12px;border:1.5px solid #ffffff33;color:var(--mu);font-weight:700;text-decoration:none}
+.gtabs a.on{background:#fff;color:var(--nv);border-color:#fff}
+[id^="p-"],[id^="h-"]{scroll-margin-top:130px}
+.gp{display:none}.gp.on{display:block}
+.gp section{padding:44px 0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.toc a{font-size:.82rem;padding:5px 12px;border-radius:99px;border:1px solid #ffffff33;color:var(--mu);text-decoration:none}
+.toc a:hover{color:#fff;border-color:#fff}
+.rules{display:grid;grid-template-columns:auto 1fr;gap:0;margin-top:18px;border:1px solid #ffffff1f;border-radius:14px;overflow:hidden;font-size:.9rem}
+.rules dt,.rules dd{padding:11px 16px;border-top:1px solid #ffffff14}
+.rules dt{font-weight:700;background:#ffffff08;white-space:nowrap}
+.rules dd{color:var(--mu)}
+.rules dt:first-of-type,.rules dt:first-of-type+dd{border-top:0}
+.pts3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;max-width:420px}
+.pts3 span{text-align:center;border:1px solid #ffffff33;border-radius:10px;padding:8px 4px;font-size:.8rem;color:var(--mu)}
+.pts3 b{display:block;color:#fff;font-family:'Orbitron';font-size:1rem}
+@media (max-width:820px){.fv.tri{gap:8px}.fv.tri .ph{width:32%!important;padding:4px;border-radius:16px}.fv.tri .ph img{border-radius:12px}.fv.tri .cap{font-size:.65rem}.gp section{padding:34px 0}.rules{grid-template-columns:1fr}.rules dt{border-top:1px solid #ffffff14}.rules dd{border-top:0;padding-top:0;background:#ffffff08}.rules dt:first-of-type{border-top:0}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="about.html">
+      <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#001e62" stroke="#ffffff33"/><circle cx="29" cy="29" r="15" fill="none" stroke="#fff" stroke-width="7.5"/><path d="M36 36 L50 50" stroke="#c63527" stroke-width="9" stroke-linecap="round"/></svg>
+      <span>BOARD QUIZ LIVE</span>
+    </a>
+    <span style="display:flex;gap:14px;align-items:center"><a href="about.html" class="mu" style="font-size:.85rem;font-weight:700;text-decoration:none">紹介</a><a class="btn pri" href="./">開く</a></span>
+  </div>
+</header>
+
+<main id="top">
+  <div class="gh">
+    <div class="wrap">
+      <div class="eyebrow">GUIDE</div>
+      <h1 class="hd">使い方ガイド</h1>
+      <p class="lead" style="margin-top:10px">実際の画面といっしょに、Board Quiz Live の使い方を紹介します。参加する人はスマホ1台、主催する人はパソコンがおすすめです。画面はクリック（タップ）すると大きく表示できます。</p>
+    </div>
+  </div>
+  <nav class="gtabs" aria-label="ガイドの切り替え">
+    <div class="wrap"><a href="#player" id="t-player" class="on">参加する人</a><a href="#host" id="t-host">主催する人</a></div>
+  </nav>
+
+  <!-- ================= 参加する人 ================= -->
+  <div class="gp on" id="g-player">
+    <section>
+      <div class="wrap">
+        <div class="eyebrow">FOR PLAYERS</div>
+        <h2>参加者ガイド</h2>
+        <p class="lead">用意するのはスマホだけ。アプリのインストールやアカウント登録はいりません。</p>
+        <div class="toc"><a href="#p-join">ルームに入る</a><a href="#p-answer">結果を押す</a><a href="#p-bonus">ボーナス</a><a href="#p-rank">順位を見る</a><a href="#p-watch">観戦モード</a><a href="#p-mochi">持ち寄りボード</a><a href="#p-faq">よくある質問</a></div>
+
+        <div class="flow">
+          <div class="fl" id="p-join">
+            <div class="fx">
+              <div class="no">STEP 01 ・ 入室</div>
+              <h3>招待リンクを開いて、ルームに入る</h3>
+              <p>主催者から届いた<b>招待リンク</b>を開くと、ルーム番号が入った状態で始まります。ニックネームを入れて <span class="kbd">ルームに参加</span> を押しましょう。リンクがないときは、主催者から聞いた4桁のルーム番号を入れます。</p>
+              <ul>
+                <li>入る前に、<b>企画名と参加人数を確認する画面</b>が出ます。合っていれば <span class="kbd">入る</span>、違ったら <span class="kbd">入らない</span></li>
+                <li>パスワード付きのルームは、この画面でパスワードを入れます</li>
+                <li>ニックネームは全角12文字（半角24文字）まで</li>
+              </ul>
+              <p class="tip">💡 ルームに入ると<a href="./#terms" style="color:inherit">利用規約</a>に同意したものとみなされます。</p>
+            </div>
+            <div class="fv"><div class="ph"><img class="zoom" src="shots/home.jpg" alt="トップ画面：ニックネームとルーム番号" loading="lazy"></div><div class="ph"><img class="zoom" src="shots/join.jpg" alt="入室の確認画面" loading="lazy"></div></div>
+          </div>
+
+          <div class="fl" id="p-answer">
+            <div class="fx">
+              <div class="no">STEP 02 ・ 回答</div>
+              <h3>正解を見て、自分の結果を1つ押す</h3>
+              <p>主催者が問題を表示すると、スマホに<b>問題と正解</b>が出ます。自分のボードと見比べて、結果のボタンを1つ押しましょう。</p>
+              <ul>
+                <li>ボタンは <b>早押し・起立・通常</b> × <b>正解・誤答</b> の6つ（企画によっては一部だけ）</li>
+                <li>押したボタンは白く光ります。<b>締め切りまでは何度でも押し直せます</b></li>
+                <li>上の「みんなの採点」のバーで、何人が押したかがわかります</li>
+              </ul>
+              <div class="pts3"><span>早押し<b>+3 / −3</b></span><span>起立<b>+2 / −2</b></span><span>通常<b>+1 / ±0</b></span></div>
+              <p class="cap" style="text-align:left">↑ 初期設定の点数。主催者が変えている場合は、ボタンに表示される点数が正しい点数です</p>
+            </div>
+            <div class="fv"><div class="ph"><img class="zoom" src="shots/player.jpg" alt="問題と正解、結果のボタン" loading="lazy"></div></div>
+          </div>
+
+          <div class="fl" id="p-bonus">
+            <div class="fx">
+              <div class="no">STEP 03 ・ 締め切り</div>
+              <h3>締め切ると、ボーナスの発表</h3>
+              <p>主催者が締め切ると、ボタンは押せなくなります。正解した人が少ないときは<b style="color:var(--yl)">少数正解ボーナス</b>、1人だけなら<b style="color:var(--yl)">単独正解ボーナス</b>が全員の画面に発表されます。</p>
+              <ul>
+                <li>自分がもらえるときは「あなたに +1pt！」と表示されます</li>
+                <li>発表はタップで閉じられます（数秒で自動でも閉じます）</li>
+                <li>ボーナスは得点に自動で入るので、自分で押す必要はありません</li>
+              </ul>
+            </div>
+            <div class="fv"><div class="ph"><img class="zoom" src="shots/bonus.jpg" alt="ボーナスの発表" loading="lazy"></div></div>
+          </div>
+
+          <div class="fl" id="p-rank">
+            <div class="fx">
+              <div class="no">STEP 04 ・ 順位</div>
+              <h3>「順位」タブでランキングをチェック</h3>
+              <p>右上の <span class="kbd">順位</span> を押すと、全員のランキングがリアルタイムで見られます。自分の行は枠で囲まれ、画面のいちばん下にも自分の順位と得点がいつも表示されます。</p>
+              <ul>
+                <li>同点は同じ順位です（T4 = 4位タイ）</li>
+                <li><span class="kbd">解答</span> を押すと問題の画面に戻ります</li>
+              </ul>
+            </div>
+            <div class="fv"><div class="ph"><img class="zoom" src="shots/rank.jpg" alt="ランキング画面" loading="lazy"></div></div>
+          </div>
+
+          <div class="fl" id="p-watch">
+            <div class="fx">
+              <div class="no">OPTION ・ 観戦</div>
+              <h3>見るだけで参加したいときは「観戦モード」</h3>
+              <p>主催者が観戦モードを使う設定にしているときは、<b>ランキングに入らず、問題と順位だけを見る</b>参加のしかたが選べます。</p>
+              <ul>
+                <li>入るときに「観戦として入る」にチェック、または得点の右の <span class="kbd">観戦する</span> で切り替え</li>
+                <li>観戦中は結果のボタンが出ず、得点も記録されません</li>
+                <li><span class="kbd">参加に戻る</span> で、いつでも参加に戻れます（それまでの得点はそのまま）</li>
+              </ul>
+            </div>
+            <div class="fv"><div class="ph"><img class="zoom" src="shots/watch.jpg" alt="観戦中の画面" loading="lazy"></div></div>
+          </div>
+        </div>
+
+        <!-- 持ち寄り -->
+        <div class="pn" id="p-mochi" style="margin-top:46px">
+          <span class="mode"><span class="tag" style="color:var(--mg);border-color:#ff5f4d88">持ち寄りボードに参加するとき</span></span>
+          <h3 style="font-size:1.3rem;margin:10px 0 6px">みんなが順番に出題。出題者以外は、自分の正解・誤答を数えて記録</h3>
+          <ul class="mu" style="margin-top:8px;padding-left:1.1em;font-size:.92rem">
+            <li style="margin-top:5px"><b style="color:var(--tx)">入るとき</b>：確認画面で、自分が<b style="color:var(--tx)">何番目に出題するか</b>を選びます。ほかの人が入っている番号は選べません</li>
+            <li style="margin-top:5px"><b style="color:var(--tx)">出題中</b>：正解するたびに <span class="kbd">正解</span>、誤答するたびに <span class="kbd r">誤答</span>。上の RULE 欄の点数の分だけ押します。押し間違えたら <span class="kbd">1つ元に戻す</span></li>
+            <li style="margin-top:5px"><b style="color:var(--tx)">自分が出題する番</b>：「あなたが出題者です」と表示され、そのセットの得点の記録はお休みです</li>
+            <li style="margin-top:5px"><b style="color:var(--tx)">累計</b>：右上の <span class="kbd">累計</span> で、全体のランキングと得点表が見られます</li>
+          </ul>
+          <div class="fv tri" style="margin-top:22px">
+            <div class="ph" style="width:180px"><img class="zoom" src="shots/mochijoin.jpg" alt="出題順の番号を選ぶ画面" loading="lazy"><div class="cap">出題順の番号を選ぶ</div></div>
+            <div class="ph" style="width:180px"><img class="zoom" src="shots/mochip.jpg" alt="正解・誤答を記録する画面" loading="lazy"><div class="cap">正解・誤答のたびに押す</div></div>
+            <div class="ph" style="width:180px"><img class="zoom" src="shots/mochipres.jpg" alt="自分が出題者の番の画面" loading="lazy"><div class="cap">自分が出題する番</div></div>
+          </div>
+        </div>
+
+        <!-- FAQ -->
+        <div id="p-faq" style="margin-top:46px">
+          <h3 style="font-size:1.25rem">よくある質問</h3>
+          <div class="faq">
+            <details><summary>画面を閉じてしまった</summary><p>同じスマホ・同じブラウザで開き直すと、そのままルームに戻れます。得点も残っています。</p></details>
+            <details><summary>間違えて退出した</summary><p>トップ画面のルーム番号に前回のルームが入っているので、そのまま「ルームに参加」で戻れます。</p></details>
+            <details><summary>LINEで開くと前の画面が出る</summary><p>招待リンクから開けば、その招待先のルームが優先されます。</p></details>
+            <details><summary>名前を変えたい</summary><p>いったん退出して、新しい名前で同じルームに入り直してください（得点は残ります）。</p></details>
+            <details><summary>別のブラウザやスマホで開いたら、入り直しになった</summary><p>参加の記録はブラウザごとに保存されています。ブラウザのデータを消したときや、別のブラウザ・スマホで開いたときは、新しく入り直しになります。</p></details>
+            <details><summary>持ち寄りでスマホを替えたい</summary><p>主催者（GM）に「入室中の端末」の解除をお願いして、新しいスマホで同じ番号を選んでください。</p></details>
+            <details><summary>電波が悪い</summary><p>通信が切れると画面上に赤い表示が出ます。つながると自動で反映されます。</p></details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= 主催する人 ================= -->
+  <div class="gp" id="g-host">
+    <section>
+      <div class="wrap">
+        <div class="eyebrow">FOR HOSTS</div>
+        <h2>主催者ガイド</h2>
+        <p class="lead">主催者はパソコン1台、参加者はそれぞれのスマホ。ボードクイズを1回開くまでの流れを、実際の画面で紹介します。</p>
+        <div class="toc"><a href="#h-flow">当日の流れ</a><a href="#h-mochi">持ち寄りボード</a><a href="#h-check">チェックリスト</a><a href="#h-rules">決まりごと</a><a href="#h-faq">よくある質問</a></div>
+        <div id="h-flow"></div>
+      <div class="flow">
+        <div class="fl">
+          <div class="fx">
+            <div class="no">STEP 01 ・ 準備</div>
+            <h3>ルームを作って、問題を読み込む</h3>
+            <p>トップ画面の <span class="kbd">新しくルームを作成</span> から「ボードクイズ」を選び、企画名を入れて作成します。4桁のルーム番号が自動で決まります。</p>
+            <ul>
+              <li><b>パスワード</b>は任意。決めておくと、番号を知っているだけの人は入れません</li>
+              <li><b>問題はCSVで読み込み</b>。1行に「問題,正解,解説」。Excelで作ったCSVもそのまま使えます（999問まで）</li>
+              <li>読み込んだ問題リストは<b>主催者のパソコンの中だけ</b>に保存。参加者に届くのは表示した問題だけなので、先の問題が漏れません</li>
+            </ul>
+            <p class="tip">💡 問題はその場で「問題を編集」から直したり、「順番を編集」で並べ替えたりもできます。</p>
+          </div>
+          <div class="fv"><div class="ph"><img class="zoom" src="shots/create.jpg" alt="ルーム作成画面" loading="lazy"></div></div>
+        </div>
+
+        <div class="fl">
+          <div class="fx">
+            <div class="no">STEP 02 ・ 招待</div>
+            <h3>招待リンクを送るだけで、みんな集合</h3>
+            <p>主催者画面の右上 <span class="kbd">招待リンク</span> を押すとリンクがコピーされます。LINEやDiscordに貼り付けるだけ。口頭で伝えるならルーム番号でもOKです。</p>
+            <ul>
+              <li>参加者はリンクを開いてニックネームを入れるだけ。<b>インストールもアカウントも不要</b></li>
+              <li>入る前に企画名と人数を確認する画面が出るので、<b>番号違いの入室</b>を防げます</li>
+              <li>参加者の様子は、主催者画面の右側「参加者の状況」でひと目でわかります</li>
+            </ul>
+          </div>
+          <div class="fv"><div class="ph"><img class="zoom" src="shots/join.jpg" alt="参加者の入室確認画面" loading="lazy"></div></div>
+        </div>
+
+        <div class="fl">
+          <div class="fx">
+            <div class="no">STEP 03 ・ 出題</div>
+            <h3>ボタン1つで、全員のスマホに問題と正解</h3>
+            <p>問題を口頭やボードで出したら、<span class="kbd">1. この問題を表示</span>。参加者のスマホに問題と正解が出て、各自が自分の結果（早押し・起立・通常の正解／誤答）を押します。</p>
+            <ul>
+              <li><b>採点済 5/8人</b> のように、何人が押したかがリアルタイムでわかります</li>
+              <li>正解・誤答・未回答の人数と、一人ひとりの選択も一覧で確認できます</li>
+              <li>問題の差し替えや、不適切だった問題の <b>無効化</b> もワンクリック</li>
+            </ul>
+          </div>
+          <div class="fv mix"><div class="pc"><img class="zoom" src="shots/host.jpg" alt="主催者のパソコン画面：問題リスト、表示中の問題、参加者の状況" loading="lazy"></div></div>
+        </div>
+
+        <div class="fl">
+          <div class="fx">
+            <div class="no">STEP 04 ・ 締め切り</div>
+            <h3>締め切ると、ボーナスも順位も自動で反映</h3>
+            <p>全員の採点がそろったら <span class="kbd r">2. 締め切って次へ</span>。正解者が少なければ<b style="color:var(--yl)">少数正解・単独正解ボーナス</b>を自動で計算して、全員の画面に発表します。</p>
+            <ul>
+              <li>ランキングは参加者のスマホにもリアルタイムで表示。同点は同順位（T4など）</li>
+              <li>締め切ると次の問題が自動でセットされるので、テンポよく進められます</li>
+              <li>参加者は締め切るまで何度でも押し直せるので、押し間違えても安心です</li>
+            </ul>
+          </div>
+          <div class="fv"><div class="ph"><img class="zoom" src="shots/player.jpg" alt="参加者のスマホ：結果ボタン" loading="lazy"></div><div class="ph"><img class="zoom" src="shots/rank.jpg" alt="参加者のスマホ：ランキング" loading="lazy"></div></div>
+        </div>
+
+        <div class="fl">
+          <div class="fx">
+            <div class="no">SETTINGS ・ ルール</div>
+            <h3>企画のルールに合わせて調整</h3>
+            <p>右上の <span class="kbd">設定</span> から、得点のルールを企画に合わせて変えられます。変更はすぐに参加者のボタンに反映されます（すでに押された採点はそのままです）。</p>
+            <ul>
+              <li>正解は0〜10点、誤答は−10〜0点で自由に設定</li>
+              <li>早押し・起立を使わないなら、<b>ボタンごと非表示</b>にしてシンプルに</li>
+              <li>少数正解・単独正解ボーナスの点数と「何人以下で少数」かも設定できます</li>
+              <li><b>観戦モード</b>をオンにすると、ランキングに入らず問題と順位だけを見る参加も選べます</li>
+            </ul>
+          </div>
+          <div class="fv mix"><div class="pc"><img class="zoom" src="shots/hostset.jpg" alt="主催者の設定画面" loading="lazy"></div></div>
+        </div>
+
+        <div class="fl">
+          <div class="fx">
+            <div class="no">FINISH ・ 後片付け</div>
+            <h3>終わったら、ルームを削除して完了</h3>
+            <p><span class="kbd">設定</span> →「企画・リセット」の <span class="kbd">このルームを削除する</span> で、参加者の名前・得点・表示した問題をすぐに消せます。パソコンに残った問題リストも一緒に消えます。</p>
+            <ul>
+              <li>削除し忘れても、作成から24時間（誰もいなければ3時間）で自動で消えます</li>
+              <li>共用のパソコンを使ったときは、忘れずに削除しておくと安心です</li>
+            </ul>
+          </div>
+          <div class="fv mix"><div class="pc"><img class="zoom" src="shots/hostreset.jpg" alt="設定の企画・リセット画面：ルームの削除" loading="lazy"></div></div>
+        </div>
+      </div>
+
+      <!-- 持ち寄り -->
+      <div id="h-mochi" class="pn" style="margin-top:46px">
+        <span class="mode"><span class="tag" style="color:var(--mg);border-color:#ff5f4d88">持ち寄りボードのGM向け</span></span>
+        <h3 style="font-size:1.3rem;margin:10px 0 6px">みんなが出題者になる企画も、GMは進行に集中</h3>
+        <p class="mu" style="font-size:.93rem">ルーム作成で「持ち寄りボード」を選び、人数（＝セット数）を入れるだけ。参加者は入室時に自分の出題順の番号を選びます。GMは <span class="kbd">第1セット開始</span> → <span class="kbd r">出題終了（点数確認）</span> → <span class="kbd">確定→次へ</span> を繰り返すだけ。セットごとの得点表と累計ランキングは自動で作られます。</p>
+        <div class="fv mix" style="margin-top:20px;flex-wrap:wrap">
+          <div class="pc" style="flex:1 1 380px"><img class="zoom" src="shots/mochigm.jpg" alt="持ち寄りボードのGM画面" loading="lazy"><div class="cap">GMの画面：今セットの順位と累計ランキング</div></div>
+          <div class="ph" style="width:170px"><img class="zoom" src="shots/mochip.jpg" alt="持ち寄りボードの参加者画面" loading="lazy"><div class="cap">参加者：正解・誤答のたびに押す</div></div>
+          <div class="pc" style="flex:1 1 380px"><img class="zoom" style="aspect-ratio:16/7" src="shots/mochiscore.jpg" alt="持ち寄りボードの得点表" loading="lazy"><div class="cap">得点表：マスを押して後から修正も</div></div>
+        </div>
+        <ul class="mu" style="margin-top:16px;padding-left:1.1em;font-size:.9rem">
+          <li>GM自身も「＋ 自分も出題者として参加」で、1台で進行と得点入力ができます</li>
+          <li>参加者がスマホを替えたときは、［設定］から「入室中の端末」を解除するだけ</li>
+          <li>得点表はCSVで保存できるので、企画後の集計や記録にも使えます</li>
+        </ul>
+      </div>
+
+      <!-- チェックリスト -->
+      <div id="h-check" style="margin-top:46px">
+        <h3 style="font-size:1.25rem">当日までのチェックリスト</h3>
+        <div class="chk">
+          <div><span><b>主催者はパソコンで</b>：問題リストと参加者の状況を1画面で見られます</span></div>
+          <div><span><b>問題はCSVで用意</b>：「問題,正解,解説」の3列。解説は空でもOK</span></div>
+          <div><span><b>ルールを決めておく</b>：早押し・起立を使うか、ボーナスの有無と点数</span></div>
+          <div><span><b>招待リンクは事前に</b>：開始前に送っておくと、当日すぐに始められます</span></div>
+          <div><span><b>Botで予行演習</b>：［設定］の「テスト用Bot」でダミー参加者を入れて、本番前に流れを確認できます</span></div>
+          <div><span><b>会場の電波を確認</b>：通信が切れると画面に赤い表示が出て、つながると自動で反映</span></div>
+          <div><span><b>終わったら削除</b>：共用のパソコンなら特に。問題リストも一緒に消えます</span></div>
+        </div>
+      </div>
+
+        <!-- 決まりごと -->
+        <div id="h-rules" style="margin-top:46px">
+          <h3 style="font-size:1.25rem">決まりごと</h3>
+          <dl class="rules">
+            <dt>企画名・ニックネーム</dt><dd>全角12文字（半角24文字）まで</dd>
+            <dt>ルーム番号</dt><dd>4桁の数字（作成時に自動で決まります）。パスワードは任意</dd>
+            <dt>問題数</dt><dd>ボードクイズは999問まで</dd>
+            <dt>CSV</dt><dd>1行に「問題,正解,解説」（解説は省略可）。先頭に番号の列や見出し行があっても読み込めます。Excelで保存したCSVもOK</dd>
+            <dt>点数</dt><dd>正解・ボーナスは0〜10、誤答は−10〜0</dd>
+            <dt>持ち寄りの人数</dt><dd>2〜99人（人数＝セット数）。1つの番号には1台の端末だけ入れます</dd>
+            <dt>ルームの期限</dt><dd>作成から24時間、または誰もいない状態が3時間続くと自動で削除</dd>
+            <dt>おすすめ環境</dt><dd>主催者はパソコン、参加者はスマホ（ChromeやSafariなど最新のブラウザ）</dd>
+          </dl>
+        </div>
+
+        <!-- FAQ -->
+        <div id="h-faq" style="margin-top:46px">
+          <h3 style="font-size:1.25rem">よくある質問</h3>
+          <div class="faq">
+            <details><summary>主催者の画面に戻りたい</summary><p>ルームを作ったのと同じパソコン・同じブラウザで開き直せば、主催者としてそのまま戻れます。トップ画面のルーム番号に自分のルームの番号を入れても戻れます。</p></details>
+            <details><summary>まだ出していない問題を、参加者に見られませんか？</summary><p>見られません。問題リストは主催者のパソコンの中だけに保存され、参加者に届くのは「この問題を表示」を押した問題だけです。</p></details>
+            <details><summary>途中から参加する人がいても大丈夫？</summary><p>はい、いつでも入れます。途中から入った人は、その時点から得点を記録します。</p></details>
+            <details><summary>参加者がスマホを替えた（持ち寄り）</summary><p>［設定］→ ルール・参加者 の「入室中の端末」から解除すると、新しいスマホで同じ番号を選べます。</p></details>
+            <details><summary>参加者の名前を直したい（持ち寄り）</summary><p>［設定］→ ルール・参加者 の「名前・人数の編集」から直せます。</p></details>
+            <details><summary>共用のパソコンで使った</summary><p>終わったらルームを削除してください。パソコンに残った問題リストも一緒に消えます。</p></details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="last">
+    <div class="wrap">
+      <div class="pn">
+        <h2>さあ、<br>ボードクイズをはじめよう。</h2>
+        <p class="mu" style="margin-bottom:22px">ルームを作って、招待リンクを送るだけ。</p>
+        <a class="btn pri" href="./">Board Quiz Live を開く →</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="links"><a href="./">Board Quiz Live を開く</a><a href="about.html">紹介ページ</a><a href="./#terms">利用規約</a><a href="https://forms.gle/XBi8YHeB9HMFTksG7" target="_blank" rel="noopener">お問い合わせ</a></div>
+  <p class="cr">produced by <b>yamaneko</b></p>
+</footer>
+
+<div id="lb" onclick="this.classList.remove('on')"><img alt=""></div>
+<script>
+/* 参加する人／主催する人の切り替え（#player・#host、中の見出しへのリンクにも対応） */
+function pick(){
+  const h=location.hash.slice(1)||'player',el=document.getElementById(h);
+  const t=h==='host'||h.startsWith('h-')||(el&&el.closest('#g-host'))?'host':'player';
+  ['player','host'].forEach(x=>{document.getElementById('g-'+x).classList.toggle('on',x===t);document.getElementById('t-'+x).classList.toggle('on',x===t)});
+  const go=()=>el&&h!=='player'&&h!=='host'?el.scrollIntoView({behavior:'instant',block:'start'}):scrollTo({top:0,behavior:'instant'});
+  setTimeout(go,0);if(document.readyState!=='complete')addEventListener('load',go,{once:true});
+}
+addEventListener('hashchange',pick);pick();
+/* 画面の画像はクリックで拡大 */
+document.querySelectorAll('img.zoom').forEach(i=>i.addEventListener('click',()=>{const l=document.getElementById('lb');l.querySelector('img').src=i.src;l.querySelector('img').alt=i.alt;l.classList.add('on')}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('lb').classList.remove('on')});
+</script>
+</body>
+</html>
