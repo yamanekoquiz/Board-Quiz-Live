@@ -470,10 +470,10 @@ async function sweep(){
 const beat=async()=>{if(!roomId)return;try{if((await get(ref(db,R()+'/createdAt'))).exists())await set(ref(db,R()+'/lastActive'),Date.now())}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('mainAppView').classList.contains('hidden'))beat()});
 /* ---------- ローディング画面 ----------
-   入室・作成・開き直しのたびに少し待ってもらう（気軽な出入りを減らす）。2〜5秒のランダム。通信がそれより長くかかれば、終わるまで出したまま */
+   入室・作成・開き直しのたびに少し待ってもらう（気軽な出入りを減らす）。1〜3秒のランダム。通信がそれより長くかかれば、終わるまで出したまま */
 const TIPS=['ルームは作成から24時間、または誰もいない状態が3時間続くと自動で消えます','画面を閉じても、同じ端末で開き直せばルームに戻れます','ニックネームは全角12文字（半角24文字）までです','ルームを出入りすると、ほかの参加者の画面にも影響します。退出は必要なときだけに','困ったときはトップ画面の「使い方ガイド」をご覧ください'];
 let ldT0=0,ldMin=0;
-const ldOn=(msg,min=2000+Math.random()*3000)=>{ldT0=Date.now();ldMin=min;$('ldMsg').textContent=msg;$('ldTip').textContent='TIPS：'+TIPS[Math.floor(Math.random()*TIPS.length)];const l=$('loader');l.classList.remove('hidden','out')};
+const ldOn=(msg,min=1000+Math.random()*2000)=>{ldT0=Date.now();ldMin=min;$('ldMsg').textContent=msg;$('ldTip').textContent='TIPS：'+TIPS[Math.floor(Math.random()*TIPS.length)];const l=$('loader');l.classList.remove('hidden','out')};
 const ldWait=()=>new Promise(r=>setTimeout(r,Math.max(0,ldMin-(Date.now()-ldT0))));
 const ldOff=()=>{const l=$('loader');if(l.classList.contains('hidden'))return;l.classList.add('out');setTimeout(()=>l.classList.add('hidden'),350)};
 let crBusy=false;
@@ -1378,7 +1378,7 @@ W.exportMatrixCSV=()=>{
       <span>新しくルームを作成</span>
       <span class="text-xs font-normal opacity-80">出題者・GMとして企画を始める</span>
     </button>
-    <a href="guide.html" class="btn ghost w-full py-3.5 text-sm" style="color:var(--yl);border-color:#ffd84d66">はじめての方へ（使い方ガイド） →</a>
+    <a href="guide.html" class="btn ghost w-full py-3.5 text-sm flex items-center justify-center no-underline" style="color:var(--yl);border-color:#ffd84d66">はじめての方へ（使い方ガイド） →</a>
   </div>
 
   <!-- 利用規約 -->
@@ -1464,7 +1464,7 @@ W.exportMatrixCSV=()=>{
       <label class="text-sm mu block mb-1">参加パスワード（任意）</label>
       <input type="text" id="createRoomPass" placeholder="未入力ならパスワードなし" class="inp">
     </div>
-    <p class="text-xs leading-relaxed px-2.5 py-2" style="color:var(--yl);border:1px solid #ffe14d55;background:#ffe14d0d">💻 出題者・GMはパソコンがおすすめ（問題・進行・参加者を1画面で操作できます）</p>
+    <p class="text-xs leading-relaxed px-2.5 py-2" style="color:var(--yl);border:1px solid #ffe14d55;background:#ffe14d0d">💻 出題者・GMはパソコンやタブレットなど画面の大きい端末がおすすめです（問題・進行・参加者を1画面で見渡せます）。スマホでも進行できます</p>
     <button onclick="createRoom()" class="btn mg sel w-full py-4 text-lg">ルームを作成して開始</button>
     <p class="text-xs mu text-center" style="margin-top:6px">作成すると<a href="#" onclick="authScreen('authTerms');return false" class="underline">利用規約</a>に同意したものとみなします</p>
   </div>
