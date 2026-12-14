@@ -233,6 +233,7 @@ body:not(.host) main:has(>#scoreboardView:not(.hidden)){padding-top:10px}
 .hws{font-size:.75rem;font-weight:800;color:#fff;margin:10px 0 2px;padding-left:7px;border-left:3px solid var(--rd)}
 .hwc{padding:6px 2px;border:1px solid #ffffff33;border-radius:8px;background:#ffffff0d;color:var(--mu)}
 .hwc b{color:#fff;font-size:.85rem}
+.hwimg{display:block;width:100%;border-radius:10px;border:1px solid #ffffff26;margin:12px 0 8px}
 .hwq dt{font-weight:800;margin-top:9px;font-size:.84rem}
 .hwq dt::before{content:'Q. ';color:var(--yl)}
 .hwq dd{color:var(--mu);font-size:.8rem;margin-top:1px}
@@ -1434,12 +1435,16 @@ W.exportMatrixCSV=()=>{
       <div class="hw"><b class="hwt" style="color:var(--cy)">■ ボードクイズ</b>
         <p class="text-xs mu">出題者が1人。全員が同じ問題に答えて、自分で採点します</p>
         <ol class="howto mu">
-          <li>「新しくルームを作成」→「ボードクイズ」を選んで作成します</li>
-          <li>「招待リンク」を押してLINEなどで送るか、4桁のルーム番号を伝えます</li>
+          <li>「新しくルームを作成」→「ボードクイズ」を選んで作成します。主催者はパソコンがおすすめです</li>
+          <li>右上の「招待リンク」を押すとリンクがコピーされるので、LINEなどに貼って送ります。口頭なら4桁のルーム番号を伝えます</li>
           <li>問題はCSVで読み込むか、「問題を編集」で入力します。問題リストの「順番を編集」で並べ替えもできます（出題済みの問題は動かせません）</li>
-          <li>「1. この問題を表示」で参加者の画面に問題と正解が出ます</li>
-          <li>全員の採点がそろったら「2. 締め切って次へ」。ボーナスも自動で計算されます</li>
+          <li>問題を出したら「1. この問題を表示」。参加者の画面に問題と正解が出て、各自が自分の結果を押します</li>
+          <li>右側の「参加者の状況」で、何人が採点したか（採点済 5/8人など）と一人ひとりの選択が見られます</li>
+          <li>全員の採点がそろったら「2. 締め切って次へ」。ボーナスが自動で計算され、次の問題がセットされます</li>
+          <li>問題に不備があったときは「Q○ を無効化」で、その問題の得点を全員0にできます</li>
         </ol>
+        <img class="hwimg" src="shots/host.jpg" alt="主催者の画面" loading="lazy">
+        <p class="text-[11px] mu text-center -mt-1">主催者の画面：左が問題リスト、中央が表示中の問題、右が参加者の状況</p>
         <div class="hws">得点（初期設定・［設定］で変更可）</div>
         <div class="grid grid-cols-3 gap-1 text-xs text-center">
           <span class="hwc">早押し<br><b>+3 / −3</b></span><span class="hwc">起立<br><b>+2 / −2</b></span><span class="hwc">通常<br><b>+1 / ±0</b></span>
@@ -1455,8 +1460,19 @@ W.exportMatrixCSV=()=>{
           <li>点数・ボーナスのルール表示は［設定］→ ルール・参加者 で変更・非表示にできます</li>
           <li>GMも出題者として参加するなら「＋ 自分も出題者として参加」。1台で進行と得点入力ができます（端末を分けるのがおすすめ）</li>
         </ol>
+        <img class="hwimg" src="shots/mochigm.jpg" alt="持ち寄りボードのGMの画面" loading="lazy">
+        <p class="text-[11px] mu text-center -mt-1">GMの画面：今セットの順位と累計ランキング</p>
       </div>
-      <div class="hw"><b class="hwt" style="color:#4ee59a">■ 決まりごと</b>
+      <div class="hw"><b class="hwt" style="color:var(--yl)">■ 当日までのチェック</b>
+        <ul class="hwl mu">
+          <li>問題はCSV（1行に「問題,正解,解説」）で用意しておくと当日がラクです</li>
+          <li>早押し・起立を使うか、ボーナスの有無と点数を決めて［設定］で合わせておきます</li>
+          <li>招待リンクは開始前に送っておくと、すぐに始められます</li>
+          <li>［設定］→ 企画・リセット の「テスト用Bot」で、ダミー参加者を入れて本番前に流れを試せます（本番前に削除）</li>
+          <li>共用のパソコンを使うときは、終わったらルームを削除します</li>
+        </ul>
+        <a href="about.html#host" target="_blank" rel="noopener" class="btn sm w-full mt-2.5 py-2 text-xs">実際の画面つきの主催者ガイドを見る ↗</a>
+      </div>      <div class="hw"><b class="hwt" style="color:#4ee59a">■ 決まりごと</b>
         <dl class="hwk">
           <dt>企画名・ニックネーム</dt><dd>全角12文字（半角24文字）まで</dd>
           <dt>ルーム番号</dt><dd>4桁の数字（作成時に自動で決まります）。パスワードは任意</dd>
