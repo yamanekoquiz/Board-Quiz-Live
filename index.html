@@ -955,7 +955,10 @@ W.hostVoidCurrentQuestion=async()=>{
   Object.entries(ps).forEach(([id,p])=>{const h=p.history||{};
     if(h['q'+q]){u[`${R()}/players/${id}/history/q${q}`]={action:'void',pts:0}}
     u[`${R()}/players/${id}/score`]=Object.entries(h).reduce((s,[k,v])=>s+(k==='q'+q?0:v.pts||0),0)});
-  await update(ref(db),u);alert(`第 ${q} 問を無効化しました`);
+  /* 採点中の問題を無効化したら、そのまま締め切る（あとから押した人に得点が付かないように）。次の問題へ進める */
+  const open=state.status==='answer'&&state.qNum===q;
+  if(open)u[`${R()}/gameState/status`]='closed',u[`${R()}/gameState/result`]={n:0,bonus:0,title:'',names:[]};
+  await update(ref(db),u);if(open)stepQ(1);alert(`第 ${q} 問を無効化しました`);
 };
 W.hostResetScores=async()=>{
   if(!confirm('全員の得点をリセットしますか？（元に戻せません）'))return;const u={};
